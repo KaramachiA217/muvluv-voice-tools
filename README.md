@@ -138,9 +138,16 @@ Full details: [`docs/technical-notes.md`](docs/technical-notes.md)
 
 ## Disclaimer
 
-This toolchain parses locally-owned game data files. It does not run the game,
-interact with Steam DRM, or distribute copyrighted content.
-Muv-Luv is © âge / aNCHOR. Tool code: MIT.
+This toolchain parses locally-owned game data files for research and
+personal archival purposes. It does not run the game, interact with
+Steam DRM, or distribute copyrighted content.
+
+The authors are **not affiliated** with âge, aNCHOR, MAGES., or any
+Muv-Luv rights holder. "Muv-Luv" and related trademarks belong to
+their respective owners.
+
+Third-party software licenses: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Users are responsible for complying with applicable laws in their jurisdiction.
 
 ## License
 
