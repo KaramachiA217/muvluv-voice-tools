@@ -1,0 +1,139 @@
+{
+ "game": "Muv-Luv (Steam 2016, muvluv16.rio)",
+ "source": "TOC CCharVoiceRegistOb entries",
+ "note": "field=0 only on Kagami Sumika; $NoCharAssigned and その他 are system buckets",
+ "characters": [
+  {
+   "name": "白銀武",
+   "field": 1,
+   "toc_off": 51601178,
+   "encoded_ptr": 2760186462
+  },
+  {
+   "name": "鑑純夏",
+   "field": 0,
+   "toc_off": 51601194,
+   "encoded_ptr": 2760186470
+  },
+  {
+   "name": "御剣冥夜",
+   "field": 1,
+   "toc_off": 51601210,
+   "encoded_ptr": 2760186478
+  },
+  {
+   "name": "珠瀬壬姫",
+   "field": 1,
+   "toc_off": 51601228,
+   "encoded_ptr": 2760186487
+  },
+  {
+   "name": "榊千鶴",
+   "field": 1,
+   "toc_off": 51601246,
+   "encoded_ptr": 2760186496
+  },
+  {
+   "name": "彩峰慧",
+   "field": 1,
+   "toc_off": 51601262,
+   "encoded_ptr": 2760186504
+  },
+  {
+   "name": "鎧衣尊人・美琴",
+   "field": 1,
+   "toc_off": 51601278,
+   "encoded_ptr": 2760186512
+  },
+  {
+   "name": "神宮司まりも",
+   "field": 1,
+   "toc_off": 51601302,
+   "encoded_ptr": 2760186524
+  },
+  {
+   "name": "香月夕呼",
+   "field": 1,
+   "toc_off": 51601324,
+   "encoded_ptr": 2760186535
+  },
+  {
+   "name": "柏木晴子",
+   "field": 1,
+   "toc_off": 51601342,
+   "encoded_ptr": 2760186544
+  },
+  {
+   "name": "涼宮茜",
+   "field": 1,
+   "toc_off": 51601360,
+   "encoded_ptr": 2760186553
+  },
+  {
+   "name": "月詠真那",
+   "field": 1,
+   "toc_off": 51601376,
+   "encoded_ptr": 2760186561
+  },
+  {
+   "name": "神代巽",
+   "field": 1,
+   "toc_off": 51601394,
+   "encoded_ptr": 2760186570
+  },
+  {
+   "name": "戎美凪",
+   "field": 1,
+   "toc_off": 51601410,
+   "encoded_ptr": 2760186578
+  },
+  {
+   "name": "巴雪乃",
+   "field": 1,
+   "toc_off": 51601426,
+   "encoded_ptr": 2760186586
+  },
+  {
+   "name": "珠瀬弦丞斎",
+   "field": 1,
+   "toc_off": 51601442,
+   "encoded_ptr": 2760186594
+  },
+  {
+   "name": "沙霧尚哉",
+   "field": 1,
+   "toc_off": 51601462,
+   "encoded_ptr": 2760186604
+  },
+  {
+   "name": "社霞",
+   "field": 1,
+   "toc_off": 51601480,
+   "encoded_ptr": 2760186613
+  },
+  {
+   "name": "京塚志津江",
+   "field": 1,
+   "toc_off": 51601494,
+   "encoded_ptr": 2760186620
+  },
+  {
+   "name": "ラダビノッド司令",
+   "field": 1,
+   "toc_off": 51601514,
+   "encoded_ptr": 2760186630
+  },
+  {
+   "name": "$NoCharAssigned",
+   "field": 1,
+   "toc_off": 51601540,
+   "encoded_ptr": 2760186643
+  },
+  {
+   "name": "その他",
+   "field": 1,
+   "toc_off": 52136076,
+   "encoded_ptr": 2760453911
+  }
+ ]
+}

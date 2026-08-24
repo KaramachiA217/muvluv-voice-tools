@@ -1,0 +1,186 @@
+{
+ "game": "Muv-Luv Alternative (Steam 2016, alternative16.rio)",
+ "source": "TOC CCharVoiceRegistOb entries",
+ "characters": [
+  {
+   "name": "その他",
+   "field": 1,
+   "toc_off": 268920378,
+   "encoded_ptr": 2868846062
+  },
+  {
+   "name": "香月夕呼",
+   "field": 1,
+   "toc_off": 268920400,
+   "encoded_ptr": 2868846073
+  },
+  {
+   "name": "御剣冥夜",
+   "field": 1,
+   "toc_off": 268920418,
+   "encoded_ptr": 2868846082
+  },
+  {
+   "name": "神宮司まりも",
+   "field": 1,
+   "toc_off": 268920436,
+   "encoded_ptr": 2868846091
+  },
+  {
+   "name": "榊千鶴",
+   "field": 1,
+   "toc_off": 268920458,
+   "encoded_ptr": 2868846102
+  },
+  {
+   "name": "彩峰慧",
+   "field": 1,
+   "toc_off": 268920474,
+   "encoded_ptr": 2868846110
+  },
+  {
+   "name": "珠瀬壬姫",
+   "field": 1,
+   "toc_off": 268920490,
+   "encoded_ptr": 2868846118
+  },
+  {
+   "name": "社霞",
+   "field": 1,
+   "toc_off": 268920508,
+   "encoded_ptr": 2868846127
+  },
+  {
+   "name": "鎧衣尊人・美琴",
+   "field": 1,
+   "toc_off": 268920526,
+   "encoded_ptr": 2868846136
+  },
+  {
+   "name": "鑑純夏",
+   "field": 1,
+   "toc_off": 268920550,
+   "encoded_ptr": 2868846148
+  },
+  {
+   "name": "白銀武",
+   "field": 1,
+   "toc_off": 268920566,
+   "encoded_ptr": 2868846156
+  },
+  {
+   "name": "月詠真那",
+   "field": 1,
+   "toc_off": 268920750,
+   "encoded_ptr": 2868846248
+  },
+  {
+   "name": "神代巽",
+   "field": 1,
+   "toc_off": 268920768,
+   "encoded_ptr": 2868846257
+  },
+  {
+   "name": "戎美凪",
+   "field": 1,
+   "toc_off": 268920784,
+   "encoded_ptr": 2868846265
+  },
+  {
+   "name": "巴雪乃",
+   "field": 1,
+   "toc_off": 268920800,
+   "encoded_ptr": 2868846273
+  },
+  {
+   "name": "珠瀬弦丞斎",
+   "field": 17,
+   "toc_off": 268920816,
+   "encoded_ptr": 2868846281
+  },
+  {
+   "name": "鎧衣左近",
+   "field": 17,
+   "toc_off": 268920844,
+   "encoded_ptr": 2868846295
+  },
+  {
+   "name": "ラダビノッド司令",
+   "field": 17,
+   "toc_off": 268920866,
+   "encoded_ptr": 2868846306
+  },
+  {
+   "name": "ピアティフ中尉",
+   "field": 17,
+   "toc_off": 268920892,
+   "encoded_ptr": 2868846319
+  },
+  {
+   "name": "沙霧尚哉",
+   "field": 17,
+   "toc_off": 268920916,
+   "encoded_ptr": 2868846331
+  },
+  {
+   "name": "悠陽",
+   "field": 17,
+   "toc_off": 268920934,
+   "encoded_ptr": 2868846340
+  },
+  {
+   "name": "アルフレッド・ウォーケン",
+   "field": 17,
+   "toc_off": 268920948,
+   "encoded_ptr": 2868846347
+  },
+  {
+   "name": "イルマ・テスレフ",
+   "field": 17,
+   "toc_off": 268920984,
+   "encoded_ptr": 2868846365
+  },
+  {
+   "name": "伊隅みちる",
+   "field": 17,
+   "toc_off": 268921010,
+   "encoded_ptr": 2868846378
+  },
+  {
+   "name": "速瀬水月",
+   "field": 17,
+   "toc_off": 268921030,
+   "encoded_ptr": 2868846388
+  },
+  {
+   "name": "柏木晴子",
+   "field": 17,
+   "toc_off": 268921048,
+   "encoded_ptr": 2868846397
+  },
+  {
+   "name": "涼宮遙",
+   "field": 17,
+   "toc_off": 268921066,
+   "encoded_ptr": 2868846406
+  },
+  {
+   "name": "宗像美冴",
+   "field": 17,
+   "toc_off": 268921082,
+   "encoded_ptr": 2868846414
+  },
+  {
+   "name": "風間祷子",
+   "field": 17,
+   "toc_off": 268921100,
+   "encoded_ptr": 2868846423
+  },
+  {
+   "name": "涼宮茜",
+   "field": 1,
+   "toc_off": 268921118,
+   "encoded_ptr": 2868846432
+  }
+ ]
+}
