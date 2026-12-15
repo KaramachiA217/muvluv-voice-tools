@@ -1,109 +1,55 @@
-# Contributing Voice Labels (English)
+# 贡献指南
 
-## Quick Path
+感谢关注本项目。由于项目涉及商业游戏的格式分析与本地资源索引，提交内容必须同时满足技术可复现和版权边界清晰两个要求。
 
-1. **Fork** this repository
-2. **Edit** the runs CSV for your game:
-   - Muv-Luv → `data/muvluv_runs.csv`
-   - MLA → `data/mla_runs.csv`
-3. **Submit a Pull Request**
+## 绝对不要提交的内容
 
-No programming required — open the CSV in any text editor and add lines.
+以下内容不得出现在 Issue、Discussion、Pull Request、提交记录或 Release 中：
 
-## CSV Format
+- 游戏本体、安装目录、更新包、游戏可执行文件、动态库及任何游戏封包；
+- `.rio`、`.ruo`、`.ruo1`、`.ici`、`.oor` 等容器或音频流文件；
+- 提取或转码后的语音、BGM、音效、WAV、MP3、OGG、FLAC 等音频；
+- 完整或批量游戏脚本、台词原文、翻译文本、角色语音对照表；
+- `voice_atlas.sqlite`、`*_voice_atlas.tsv`、映射 JSON、扫描日志、偏移缓存及其他可重建游戏内容的批量输出；
+- 来源或再分发许可不明确的第三方二进制、资源包和反编译产物；
+- 包含大量游戏对白、音频控件或角色数据的长截图与录屏。
 
-```csv
-start,end,character,notes
-8,8,Kouzuki Yuuko,
-9,9,Mitsurugi Meiya,
-82,227,Kagami Sumika,long solo monologue
-15,79,BGM/SFX,
+如果问题需要示例输入，请使用自行构造的最小合成数据、无版权文本或纯结构描述。不要为了“方便复现”附带真实游戏文件。
+
+## 可以提交的内容
+
+- 不包含游戏数据的源码、测试、构建脚本与界面改进；
+- 对公开格式结构、算法不变量、验证方法及失败原因的抽象说明；
+- 不依赖真实游戏数据的单元测试和最小合成样例；
+- 第三方许可证、署名、来源说明与合规性修正；
+- 收发数据路径、错误处理、性能和无障碍改进。
+
+## 开发与测试
+
+无游戏素材的单元测试：
+
+```powershell
+python -m unittest discover -s tests -v
 ```
 
-| Column | Description |
-|---|---|
-| start | First file number of the contiguous segment |
-| end | Last file number |
-| character | Speaker name (or `BGM/SFX` / `SE`) |
-| notes | Optional remarks |
+在带有解析器、Windows 解码器和自有游戏目录联接的本地工具目录中，首次准备与断点续跑命令：
 
-File numbers correspond to `muvluv16_XXXXX.mp3` where XXXXX is zero-padded to 5 digits.
-
-## Rules
-
-- File numbers start from 0
-- No overlapping ranges (validation rejects overlaps)
-- Use consistent character names across entries (see `characters/`)
-- Mark BGM/SFX blocks explicitly so they can be excluded from voice datasets
-- If unsure about a segment, leave it out rather than guessing wrong
-
-## Validation
-
-Run locally before submitting:
-
-```bash
-python3 scripts/expand_runs.py muvluv --check
+```powershell
+python -m muv_voice.prepare --workers 8
 ```
 
-No ERROR output = safe to submit PR.
+依赖真实游戏封包的集成测试在没有本地副本时会自动跳过。新增测试应优先覆盖不变量、偏移计算、导出行为和合成输入，不要依赖维护者机器上的绝对路径。`prepare` 生成的扫描缓存、WAV、SQLite 与 TSV 均属于本地派生数据，不得提交。
 
-## Character Name Reference
+## 提交 Pull Request 前
 
-See [`characters/characters_muvluv.json`](characters/characters_muvluv.json)
-and [`characters/characters_mla.json`](characters/characters_mla.json).
+1. 确认 `git status --short` 和 `git diff --cached --name-only` 中没有游戏素材或生成的映射数据。
+2. 确认没有新增来源不明的二进制、缓存或大文件。
+3. 若引入或修改第三方代码，附上来源链接、版本/提交以及许可证说明。
+4. 运行测试，并在 PR 描述中说明测试是在“无游戏文件”还是“本地自有副本”环境下完成。
+5. 保持变更聚焦，不把本地研究笔记、私人路径或个人游戏目录一并提交。
 
----
+详细发布前检查项见 [docs/PUBLICATION_CHECKLIST.md](docs/PUBLICATION_CHECKLIST.md)。
 
-# 贡献标注（中文版）
+## 关于历史社区标注
 
-## 快速路径
-
-1. **Fork** 本仓库到你的 GitHub 账号
-2. **编辑** 对应游戏的 runs 文件：
-   - Muv-Luv → `data/muvluv_runs.csv`
-   - MLA → `data/mla_runs.csv`
-3. **提交 PR**
-
-不需要会编程——用任何文本编辑器打开 CSV 加几行即可。
-
-## CSV 格式
-
-```csv
-start,end,character,notes
-8,8,香月夕呼,
-9,9,御剣冥夜,
-82,227,鑑純夏,长独白段
-15,79,BGM/SFX,
-```
-
-| 列 | 说明 |
-|---|---|
-| start | 连续段起始编号 |
-| end | 连续段结束编号 |
-| character | 角色名（或 BGM/SFX/音效） |
-| notes | 备注（可选） |
-
-编号对应 `muvluv16_XXXXX.mp3` 中的 XXXXX（5位零填充）。
-
-## 规则
-
-- 编号从 0 开始
-- 同一编号不能出现在多行（重叠会被校验拒绝）
-- 角色名请使用全表统一写法（参考 `characters/characters_muvluv.json`）
-- BGM/SFX 段明确标注以便排除出语音数据集
-- 不确定的段先不标，留空比标错好
-
-## 本地校验
-
-提交前可运行：
-
-```bash
-python3 scripts/expand_runs.py muvluv --check
-```
-
-无 ERROR 输出即可放心提交 PR。
-
-## 角色名参考表
-
-见 [`characters/characters_muvluv.json`](characters/characters_muvluv.json)
-和 [`characters/characters_mla.json`](characters/characters_mla.json)。
+远端仓库前期保留的 `data/muvluv_runs.csv`、`data/attribution_muvluv.*` 以及连续段标注流程属于早期社区人工验证记录，不再是当前四作映射的主要来源。当前映射以脚本中的 `CVmMsg3`、语音 `counter`、尾部 `COptimizedObs` 结构不变量为准；历史标注只能用于交叉核验，不能覆盖结构结果，也不应吸收未经确认的大段猜测标注。

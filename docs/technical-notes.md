@@ -1,5 +1,7 @@
 # rUGP / .rio Technical Notes
 
+> **Historical notes (2026-08-24; partly superseded):** Early statements here such as "CRsa = stubs only", the unexplained speaker-tag/voice-file ratio, and the unknown audio filename index reflect the pre-structural stage. Later CRsa VM and `COptimizedObs` analysis resolved the dialogue/voice mapping for ML, MLA, photonflowers, and photonmelodies. Use [README.md](../README.md), [README_CN.md](../README_CN.md), and `muv_voice/` as the current specification; keep this page as early format research history.
+
 > Field-level format specification derived from reverse engineering.
 > All offsets verified against Muv-Luv Steam 2016 (muvluv16.rio, md5 `6e7f59b0…`).
 

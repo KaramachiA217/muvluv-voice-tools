@@ -1,5 +1,7 @@
 # Research Log
 
+> **Historical research log (2026-08-24):** This document records the early ML/MLA extraction work and failed heuristic approaches. The mapping was later rebuilt from CRsa/VM structure and extended to photonflowers and photonmelodies; see [README.md](../README.md), [README_CN.md](../README_CN.md), and [PUBLICATION_CHECKLIST.md](PUBLICATION_CHECKLIST.md) for current results and deployment. Retained as investigation history only.
+
 > Chronological record of the full reverse-engineering effort, including
 > failed approaches. Failures are documented to prevent wasted effort.
 

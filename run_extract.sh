@@ -1,4 +1,5 @@
 #!/bin/bash
+# HISTORICAL: early prototype only; superseded by "python -m muv_voice.prepare". Its old size filter can miss short clips.
 # 用法: ./run_extract.sh <游戏目录> <输出目录>
 # 游戏目录 = 含 muvluv16.rio(.002) 或 alternative16.rio(.002/.003) 的文件夹
 GDIR="$1"; OUT="$2"; mkdir -p "$OUT"

@@ -1,0 +1,67 @@
+# All local-only game files, derived outputs, notes and scratch data
+/local/
+
+# Legacy root paths kept as a safety net if files are restored from backups
+/muvluv/
+/muvluv alternative/
+/game/
+
+# Extracted or generated game content
+/wav/
+/mp3/
+/corpus/
+/dataset/
+/character_voice_map/
+/validate_meiya/
+/trash/
+/exports/
+/muv_voice/data/
+
+# Internal working notes containing old results and extraction walkthroughs
+/HANDOFF.md
+/TIMELINE.md
+
+# Third-party tool trees, local scan caches and binaries are reviewed separately
+/tools/
+/bin/
+/runtime/
+
+# Python and tooling caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Copyrighted or generated binary/data formats
+*.rio
+*.rio.*
+*.ruo
+*.ruo1
+*.ruo2
+*.ici
+*.oor
+*.wav
+*.mp3
+*.ogg
+*.flac
+*.exe
+*.dll
+*.sqlite
+*.sqlite3
+*.db
+*.tsv
+*.log
+*.tmp
+*.bak
+
+# Local/editor metadata
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.agents/
+.codex/
+.aws/

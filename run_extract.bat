@@ -1,4 +1,5 @@
 @echo off
+rem HISTORICAL: early prototype only; superseded by "python -m muv_voice.prepare". Its old size filter can miss short clips.
 rem 用法: 把本目录放到任意位置, 修改下方游戏路径后双击运行
 set GAME=E:\Games\Muv-Luv
 set OUT=%cd%\out
