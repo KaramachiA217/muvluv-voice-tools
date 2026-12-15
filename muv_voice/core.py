@@ -48,8 +48,10 @@ from rUGP.formats.rio.crypto import (  # noqa: E402
 )
 from rUGP.formats.rio.ruo import read_footer  # noqa: E402
 
+from . import fpd as fpd_format  # noqa: E402
 
-BUILDER_VERSION = "voice-atlas-2"
+
+BUILDER_VERSION = "voice-atlas-3"
 DB_SCHEMA_VERSION = 2
 U32_MASK = 0xFFFFFFFF
 KEY_BASE_A = 0xA2FB6AD1
@@ -81,6 +83,10 @@ class GameProfile:
     mask_shifted_offset: bool = True
     language_mode: str = "positional"
     allow_crio_placeholders: bool = False
+    format_kind: str = "crsa"
+    game_dir_path: str = ""
+    executable_path: str = ""
+    codec_dll_path: str = ""
 
     @property
     def volumes(self) -> tuple[Path, ...]:
@@ -93,6 +99,14 @@ class GameProfile:
     @property
     def overlay_file(self) -> Path | None:
         return ROOT / self.overlay_path if self.overlay_path else None
+
+    @property
+    def executable_file(self) -> Path | None:
+        return ROOT / self.executable_path if self.executable_path else None
+
+    @property
+    def codec_dll_file(self) -> Path | None:
+        return ROOT / self.codec_dll_path if self.codec_dll_path else None
 
 
 PROFILES: dict[str, GameProfile] = {
@@ -182,6 +196,131 @@ PROFILES: dict[str, GameProfile] = {
         offset_shift=2,
         mask_shifted_offset=False,
         allow_crio_placeholders=True,
+    ),
+    "te": GameProfile(
+        game_id="te",
+        title="Muv-Luv Alternative Total Eclipse",
+        short_title="TE",
+        schema_name="fpd",
+        volume_paths=(
+            "local/games/Muv-Luv Alternative Total Eclipse/obb/pack.bin",
+        ),
+        volume_labels=("TE-pack",),
+        scan_prefix="TE-",
+        offset_map_path="",
+        offset_map_mode="",
+        wav_dir="local/extracted/wav/te",
+        wav_prefix="te_",
+        languages=("ja",),
+        overlay_path="",
+        characters_json="",
+        scan_json="",
+        format_kind="fpd",
+        game_dir_path="local/games/Muv-Luv Alternative Total Eclipse",
+        executable_path=(
+            "local/games/Muv-Luv Alternative Total Eclipse/"
+            "te-win64vc14-release.exe"
+        ),
+        codec_dll_path=(
+            "local/games/Muv-Luv Alternative Total Eclipse/"
+            "fzmedia-win64vc14-release-dynamic.dll"
+        ),
+    ),
+    "tda00": GameProfile(
+        game_id="tda00",
+        title="Muv-Luv UNLIMITED TDA00",
+        short_title="TDA00",
+        schema_name="fpd",
+        volume_paths=(
+            "local/games/Muv-Luv UNLIMITED TDA00/obb/pack.bin",
+        ),
+        volume_labels=("TDA00-pack",),
+        scan_prefix="TDA00-",
+        offset_map_path="",
+        offset_map_mode="",
+        wav_dir="local/extracted/wav/tda00",
+        wav_prefix="tda00_",
+        languages=("ja",),
+        overlay_path="",
+        characters_json="",
+        scan_json="",
+        format_kind="fpd",
+        game_dir_path="local/games/Muv-Luv UNLIMITED TDA00",
+        executable_path=(
+            "local/games/Muv-Luv UNLIMITED TDA00/tda00-win64vc14-release.exe"
+        ),
+    ),
+    "tda01": GameProfile(
+        game_id="tda01",
+        title="Muv-Luv UNLIMITED TDA01",
+        short_title="TDA01",
+        schema_name="fpd",
+        volume_paths=(
+            "local/games/Muv-Luv UNLIMITED TDA01/obb/pack.bin",
+        ),
+        volume_labels=("TDA01-pack",),
+        scan_prefix="TDA01-",
+        offset_map_path="",
+        offset_map_mode="",
+        wav_dir="local/extracted/wav/tda01",
+        wav_prefix="tda01_",
+        languages=("ja",),
+        overlay_path="",
+        characters_json="",
+        scan_json="",
+        format_kind="fpd",
+        game_dir_path="local/games/Muv-Luv UNLIMITED TDA01",
+        executable_path=(
+            "local/games/Muv-Luv UNLIMITED TDA01/tda01-win64vc14-release.exe"
+        ),
+    ),
+    "tda02": GameProfile(
+        game_id="tda02",
+        title="Muv-Luv UNLIMITED TDA02",
+        short_title="TDA02",
+        schema_name="fpd",
+        volume_paths=(
+            "local/games/Muv-Luv UNLIMITED TDA02/obb/pack.bin",
+        ),
+        volume_labels=("TDA02-pack",),
+        scan_prefix="TDA02-",
+        offset_map_path="",
+        offset_map_mode="",
+        wav_dir="local/extracted/wav/tda02",
+        wav_prefix="tda02_",
+        languages=("ja",),
+        overlay_path="",
+        characters_json="",
+        scan_json="",
+        format_kind="fpd",
+        game_dir_path="local/games/Muv-Luv UNLIMITED TDA02",
+        executable_path=(
+            "local/games/Muv-Luv UNLIMITED TDA02/tda02-win64vc14-release.exe"
+        ),
+    ),
+    "tda03": GameProfile(
+        game_id="tda03",
+        title="Muv-Luv UNLIMITED TDA03",
+        short_title="TDA03",
+        schema_name="fpd",
+        volume_paths=(
+            "local/games/Muv-Luv UNLIMITED TDA03/obb/pack.bin",
+        ),
+        volume_labels=("TDA03-pack",),
+        scan_prefix="TDA03-",
+        offset_map_path="",
+        offset_map_mode="",
+        wav_dir="local/extracted/wav/tda03",
+        wav_prefix="tda03_",
+        languages=("ja",),
+        overlay_path="",
+        characters_json="",
+        scan_json="",
+        format_kind="fpd",
+        game_dir_path="local/games/Muv-Luv UNLIMITED TDA03",
+        executable_path=(
+            "local/games/Muv-Luv UNLIMITED TDA03/tda03-win64vc14-release.exe"
+        ),
     ),
 }
 
@@ -2205,6 +2344,17 @@ def build_database(
                     len(profile.volume_paths),
                 ),
             )
+            if profile.format_kind == "fpd":
+                fpd_result = fpd_format.populate_database(
+                    conn,
+                    profile,
+                    progress=progress,
+                    read_wav_info=_read_wav_info,
+                    is_group_label=_is_group_label,
+                )
+                game_stats[profile.game_id] = fpd_result["stats"]
+                warnings.extend(fpd_result["warnings"])
+                continue
             sizes = [path.stat().st_size for path in profile.volumes]
             scripts, script_warnings = _logical_scripts(profile, sizes)
             warnings.extend(script_warnings)
@@ -2370,7 +2520,7 @@ def audit_database(db_path: Path | str = DEFAULT_DB) -> dict[str, Any]:
             ).fetchone()[0]
             unresolved_command_assets = conn.execute(
                 "SELECT COUNT(*) FROM audio_events WHERE game_id=? "
-                "AND resource_key IS NOT NULL AND asset_id IS NULL",
+                "AND asset_id IS NULL AND (resource_key IS NOT NULL OR is_play=1)",
                 (game_id,),
             ).fetchone()[0]
             invariant_failures = conn.execute(

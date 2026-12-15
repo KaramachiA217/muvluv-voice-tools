@@ -4,7 +4,7 @@
 
 当前验证的运行环境是 Windows 10/11。双击项目根目录的 `start_voice_gui.cmd` 打开 GUI；`启动语音检索.cmd` 保留为中文名兼容入口，只负责转调标准启动器。启动脚本不写死 Python 安装目录，会依次尝试 `MUV_VOICE_PYTHON`、工具内置的 `runtime\python\python.exe`、Windows `py` 启动器、PATH 和常见安装目录，并检查 Python 3.10+ 与 tkinter。自带运行时必须包含 Tk/Tcl；Python 官方 embeddable 压缩包默认不含 tkinter。
 
-早期研究使用过的 Linux 版 `oor-extractor` / `vgmstream-cli` 已从当前仓库移除，仅保留在 Git 历史中（本地历史目录 `tools/bin/` 不提交）。当前首次运行需要 Windows `vgmstream-cli.exe`（DLL 与 `COPYING` 同目录）和 `oor-extractor.exe`：前者可放入 `tools/decoders/win64/vgmstream/`；后者**不随本项目的公开仓库、Release 或便携工具包分发**，请按根目录 [README_CN.md](../README_CN.md) 或 [README.md](../README.md) 的“自行获取或编译 `oor-extractor.exe`”说明从上游固定提交获取或自行编译，再放入 `tools/decoders/win64/` 或通过 `MUV_VOICE_OOR_EXTRACTOR` 指定。`MUV_VOICE_VGMSTREAM` 同样可指定自定义解码器路径。
+公开仓库已包含 rUGP/CRSA 所需的 `tools/AgeReVerse_rUGP/` 最小解析器子集及其 MIT 许可证；FPD 五作由自有 `muv_voice/fpd.py` 纯标准库实现，不需要 AgeReVerse。早期研究使用过的 Linux 版 `oor-extractor` / `vgmstream-cli` 已从当前仓库移除，仅保留在 Git 历史中（本地历史目录 `tools/bin/` 不提交）。当前首次运行对九部作品都需要 Windows `vgmstream-cli.exe`（DLL 与 `COPYING` 同目录），可放入 `tools/decoders/win64/vgmstream/`；仅 rUGP 四作额外需要 `oor-extractor.exe`，它**不随本项目的公开仓库、Release 或便携工具包分发**，请按根目录 [README_CN.md](../README_CN.md) 或 [README.md](../README.md) 的“自行获取或编译 `oor-extractor.exe`”说明从上游固定提交获取或自行编译，再放入 `tools/decoders/win64/` 或通过 `MUV_VOICE_OOR_EXTRACTOR` 指定。`MUV_VOICE_VGMSTREAM` 同样可指定自定义解码器路径；FPD 路径不调用 `oor-extractor.exe`。
 
 ## 首次运行与断点续跑
 
@@ -14,19 +14,23 @@
 python -m muv_voice.prepare --workers 8
 ```
 
-`muv_voice/prepare.py` 会依次完成：
+`muv_voice/prepare.py` 按封装类型分别处理并依次完成：
 
-1. 扫描各卷内的 CRSA 脚本，合并写入 `tools/cache/crsa_scan*.json`；
-2. 调用 `oor-extractor` 列出 OOR 流，写入 `tools/cache/oor_meta_<game>.json` 与各作品偏移表；
-3. 切取缺失流并调用 `vgmstream-cli.exe` 解码到 `local/extracted/wav/`；已有 WAV 会跳过；
+1. 对 rUGP/CRSA 四作扫描各卷内的 CRSA 脚本，合并写入 `tools/cache/crsa_scan*.json`，调用 `oor-extractor` 列出 OOR 流并写入偏移表；
+2. 对 FPD 五作解析 `obb/pack.bin`，从同作 PE 提取 FPD 密钥表，TE 还从 `fzmedia-win64vc14-release-dynamic.dll` 读取 FCD 解密表；缺失 FPD 音频直接写入 `decode_<game>_failures.json`；
+3. 切取缺失 OOR/FCD 并调用 `vgmstream-cli.exe` 解码到 `local/extracted/wav/`；已有可读 WAV 会跳过；
 4. 对 vgmstream 因 159 包页上限或 512 字节末页读取窗口拒绝的合法 OOR，进行无损分页或尾部补零后重试；
-5. 调用 `muv_voice.core` 生成 `data/voice_atlas.sqlite`、四份 TSV 与审计报告。
+5. 调用 `muv_voice.core` 生成九作 `data/voice_atlas.sqlite`、九份 TSV 与审计报告。
 
-失败流记录在 `tools/cache/decode_<game>_failures.json`；可用 `--retry-failed` 重试，`--refresh` 重新扫描元数据，`--games pf --skip-build` 单独准备一个作品。GUI 在缺少数据库时也会自动运行同一套流程并显示进度。标准 Steam 游戏目录可用 `--games-root <...\steamapps\common>` 自动建立只读目录联接。
+失败流记录在 `tools/cache/decode_<game>_failures.json`；可用 `--retry-failed` 重试，`--refresh` 重新扫描 CRSA 元数据，`--games te --skip-build` 单独准备指定作品。完整合并数据库要求九部作品均已准备；GUI 在缺少数据库时也会自动运行同一套完整流程并显示进度。标准 Steam 游戏目录可用 `--games-root <...\steamapps\common>` 自动建立只读目录联接。
 
 ## 映射依据
 
-映射完全不从台词长度、音频时长或相关性反推，而是按游戏 VM 的序列化结构建立：
+映射完全不从台词长度、音频时长或相关性反推。
+
+### rUGP / CRSA 四作
+
+ML、MLA、PF、PM 按游戏 VM 的序列化结构建立映射：
 
 1. `.rio.ruo1` 是实际生效的重定向覆盖层。先把覆盖层中的 CRSA 按重定向区段解析，再映射回基础 `.rio` 中的原脚本位置。ML/MLA 使用 `unit_size=2`，photonflowers 使用 `unit_size=4`，photonmelodies 没有覆盖层。
 2. 解析 `CVmMsg3` 的 `first_records` 得到多语台词，解析 `second_records` 得到每条台词的语音片段记录。
@@ -39,25 +43,39 @@ python -m muv_voice.prepare --workers 8
 
 photonflowers 的 `first_records` 固定有两个槽位：第一个为日文，第二个按脚本可能是英文或中文；程序按整脚本字符统计判定第二槽语言。photonmelodies 的 352 条 `CRio` 占位保存在独立表与 `voice_placeholder` 类别中，保留台词和人物但不伪装成可播放音频，也不计入缺失 WAV。
 
+### FPD 五作
+
+Total Eclipse 与 UNLIMITED TDA00–TDA03 使用独立的 FPD 结构：
+
+1. 从 `obb/pack.bin` 的 `FPD\0` 头解析索引区与每项路径、偏移和大小；从同作 PE 的固定 RVA 读取 64 KiB 静态表，与确定性 MD5 流异或得到周期 XOR 密钥。索引和每个文件都从密钥流偏移 0 独立异或。
+2. 对 `.fcd` 音频容器读取 `FCD\0` 头。TDA00–TDA03 的主体为明文 Ogg；TE 的 `version=2,count=1,kind=2` 主体用自定义 Blowfish 类 16 轮块加密，初始 P/S 表（1042 个 `u32`）和 16 KiB 盐取自带 `fzmedia-win64vc14-release-dynamic.dll`，密钥由 FCD 内 12 字节盐与该 DLL 盐的 MD5 派生。解密并规范化 Ogg 尾部合法空白后交给 `vgmstream-cli.exe`。
+3. `scr/` 下（排除 `localized/`）的场景 XML 直接给出映射：`<message>` / `<message_sync>` 的 `text` 为台词，`speaker` 为显式说话人，`voice` 直接匹配 `voice/<voice>.fcd` 的文件名主干。`<bgm_play id="...">` 与 `<se_play id="...">` 直接匹配 `bgm/<id>.fcd` 与 `se/<id>.fcd`；`*_stop`、`stop_all_*` 只记录为控制事件。
+4. 每条台词的说话人直接以 XML 显式 `speaker` 为准，并做 NFKC 与空白归一；`・` 分隔的多角色标签拆分并归入群组，`一同`、`全員`、`たち`、`メンバー` 等群体标签不进入安全单人类别。只有 `speaker` 缺失或为 `――` 占位时，才回退到 `voice` ID 中的角色段；同一语音文件被多条台词引用时，按每条台词自己的显式说话人保存。全部 `voice`、`bgm`、`se` FCD 都进入资产表，包括未被场景引用的文件。
+
 ## 当前覆盖
 
-以下为维护者在自己合法持有的四作 Steam 副本上运行本地审计得到的统计，对应素材与数据库不随仓库分发。
+以下为维护者在自己合法持有的九作 Steam 副本上运行本地审计得到的统计，对应素材与数据库不随仓库分发。
 
-| 作品 | 生效脚本 | 配音脚本 | 实际语音片段 | 无音频占位 | BGM 引用 | 音效引用 |
-|---|---:|---:|---:|---:|---:|---:|
-| Muv-Luv | 253 | 101 | 26,937 | 0 | 1,271 | 7,023 |
-| Muv-Luv Alternative | 255 | 76 | 25,161 | 0 | 743 | 11,634 |
-| Muv-Luv photonflowers | 201 | 47 | 7,707 | 0 | 287 | 3,396 |
-| Muv-Luv photonmelodies | 265 | 98 | 20,940 | 352 | 758 | 6,324 |
+| 作品 | 封装 | 生效脚本/场景 | 配音 | 实际语音片段 | 无音频占位 | BGM 引用 | 音效引用 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Muv-Luv | rUGP/CRSA | 253 | 101 | 26,937 | 0 | 1,271 | 7,023 |
+| Muv-Luv Alternative | rUGP/CRSA | 255 | 76 | 25,161 | 0 | 743 | 11,634 |
+| Muv-Luv photonflowers | rUGP/CRSA | 201 | 47 | 7,707 | 0 | 287 | 3,396 |
+| Muv-Luv photonmelodies | rUGP/CRSA | 265 | 98 | 20,940 | 352 | 758 | 6,324 |
+| Total Eclipse | FPD | 159 | 155 | 18,127 | 0 | 642 | 9,362 |
+| UNLIMITED TDA00 | FPD | 13 | 12 | 2,502 | 0 | 70 | 1,275 |
+| UNLIMITED TDA01 | FPD | 17 | 16 | 5,930 | 0 | 121 | 2,318 |
+| UNLIMITED TDA02 | FPD | 122 | 120 | 5,056 | 0 | 146 | 2,214 |
+| UNLIMITED TDA03 | FPD | 106 | 100 | 5,451 | 0 | 191 | 2,183 |
 
-全量审计：脚本解析错误 0、结构不变量失败 0、命令资源未解析 0、缺失语音资源 0、目录未覆盖资产 0。四作共 80,978 条 OOR 均已在本地解码，四作缺失 WAV 均为 0；PM 另有 352 条 `voice_placeholder`，属于无音频占位而非缺失音频。
+全量审计：脚本/场景解析错误 0、结构不变量失败 0、命令资源未解析 0、缺失语音资源 0、目录未覆盖资产 0。rUGP 四作共 80,978 条 OOR 与 FPD 五作共 39,462 个 FCD 音频资产（合计 120,440 个本地音频文件）均已在本地解码，缺失 WAV 为 0；PM 另有 352 条 `voice_placeholder`，属于无音频占位而非缺失音频。
 
 ## 数据文件
 
 下列文件只存在于使用者本机的 `data/` 目录，已被 `.gitignore` 排除，不属于公开源码内容：
 
 - `data/voice_atlas.sqlite`：主数据库，保存脚本、台词、语音片段、音频事件、资产与统一检索表。
-- `data/ml_voice_atlas.tsv`、`data/mla_voice_atlas.tsv`、`data/pf_voice_atlas.tsv`、`data/pm_voice_atlas.tsv`：带 UTF-8 BOM 的统一映射表，可直接用 Excel 打开。
+- `data/*_voice_atlas.tsv`：为九部作品各生成一份带 UTF-8 BOM 的统一映射表，可直接用 Excel 打开。
 - `data/audit_report.json`：每次构建后的完整审计结果。
 - `local/exports/`：GUI 导出的目录。默认按角色或类别建子目录，并生成 `index.tsv` 与 `manifest.json`。
 
@@ -70,4 +88,4 @@ python -m muv_voice.gui
 python -m unittest discover -s tests -v
 ```
 
-`muv_voice.prepare` 负责首次扫描、解码与建库，可断点续跑；`muv_voice.core` 只根据已有缓存和 WAV 重建 `muv_voice/data`。两者都不会修改原始 `.rio`、`.ruo1`、`.ici` 或已有导出。请勿将 `data/`、`local/`、`tools/` 中的本地派生数据或第三方二进制纳入公开 Git 提交。
+`muv_voice.prepare` 负责 rUGP CRSA/OOR 扫描、FPD 解析、音频解码与建库，可断点续跑；`muv_voice.core` 只根据已有缓存和 WAV 重建 `muv_voice/data`。两者都不会修改原始 `.rio`、`.ruo1`、`.ici`、`obb/pack.bin`、可执行文件、DLL 或已有导出。请勿将 `data/`、`local/`、`tools/` 中的本地派生数据或第三方二进制纳入公开 Git 提交。

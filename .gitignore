@@ -17,12 +17,32 @@
 /exports/
 /muv_voice/data/
 
-# Internal working notes containing old results and extraction walkthroughs
-/HANDOFF.md
-/TIMELINE.md
-
-# Third-party tool trees, local scan caches and binaries are reviewed separately
-/tools/
+# Third-party tools, local scan caches and binaries
+/tools/*
+!/tools/AgeReVerse_rUGP/
+/tools/AgeReVerse_rUGP/*
+!/tools/AgeReVerse_rUGP/README.md
+!/tools/AgeReVerse_rUGP/LICENSE
+!/tools/AgeReVerse_rUGP/__init__.py
+!/tools/AgeReVerse_rUGP/formats/
+/tools/AgeReVerse_rUGP/formats/*
+!/tools/AgeReVerse_rUGP/formats/__init__.py
+!/tools/AgeReVerse_rUGP/formats/rio/
+/tools/AgeReVerse_rUGP/formats/rio/*
+!/tools/AgeReVerse_rUGP/formats/rio/__init__.py
+!/tools/AgeReVerse_rUGP/formats/rio/crsa.py
+!/tools/AgeReVerse_rUGP/formats/rio/crypto.py
+!/tools/AgeReVerse_rUGP/formats/rio/ruo.py
+!/tools/AgeReVerse_rUGP/formats/rio/crsa_vm_pool.py
+!/tools/AgeReVerse_rUGP/formats/rio/crsa_vm_stream.py
+!/tools/AgeReVerse_rUGP/formats/rio/crsa_vm_schema.json
+!/tools/AgeReVerse_rUGP/tools/
+/tools/AgeReVerse_rUGP/tools/*
+!/tools/AgeReVerse_rUGP/tools/__init__.py
+!/tools/AgeReVerse_rUGP/tools/catalog/
+/tools/AgeReVerse_rUGP/tools/catalog/*
+!/tools/AgeReVerse_rUGP/tools/catalog/__init__.py
+!/tools/AgeReVerse_rUGP/tools/catalog/rio_inventory.py
 /bin/
 /runtime/
 
@@ -43,6 +63,8 @@ venv/
 *.ruo2
 *.ici
 *.oor
+*.pak
+*.fcd
 *.wav
 *.mp3
 *.ogg

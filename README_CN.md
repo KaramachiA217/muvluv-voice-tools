@@ -20,18 +20,21 @@
 
 本项目研究 âge 的 rUGP 封包、CRsa VM 脚本与语音资源之间的结构关系，并提供一套**只在本地运行**的索引与检索界面。
 
-当前已完成并审计的范围：
+当前已完成并审计的范围（9 部 Steam 作品）：
 
-- Muv-Luv（Steam 版，`muvluv16` 两卷及 `.rio.ruo1` 覆盖层）
-- Muv-Luv Alternative（Steam 版，`alternative16` 三卷及 `.rio.ruo1` 覆盖层）
-- Muv-Luv photonflowers（Steam 版，`photonflowers11` 两卷及 `unit_size=4` 的 `.rio.ruo1` 覆盖层）
-- Muv-Luv photonmelodies（Steam 版，`photonmelodies11` 四卷、无覆盖层；含 352 条 2 字节 `CRio` 无音频占位台词）
+**rUGP / CRSA 封装（4 部）**
 
-四部作品均已接入本地音频解码、结构化映射、SQLite 索引和 GUI。不同作品的 VM schema、键基址、卷布局与覆盖层仍逐作核验，不直接套用单一常量。
+- Muv-Luv（`muvluv16` 两卷及 `.rio.ruo1` 覆盖层）
+- Muv-Luv Alternative（`alternative16` 三卷及 `.rio.ruo1` 覆盖层）
+- Muv-Luv photonflowers（`photonflowers11` 两卷及 `unit_size=4` 的 `.rio.ruo1` 覆盖层）
+- Muv-Luv photonmelodies（`photonmelodies11` 四卷、无覆盖层；含 352 条 2 字节 `CRio` 无音频占位台词）
 
-工作区中另有系列其他作品，目前只做过只读结构探测：
+**FPD 封装（5 部）**
 
-- **Muv-Luv Alternative Total Eclipse、Muv-Luv UNLIMITED TDA00-03**：使用 `.pak`、`obb/`、`webview/` 等另一套结构，没有 `.rio`/`.ici`/`.ruo`；本轮只记录差异，不深入。
+- Muv-Luv Alternative Total Eclipse（`obb/pack.bin`、`te-win64vc14-release.exe`、`fzmedia-win64vc14-release-dynamic.dll`）
+- Muv-Luv UNLIMITED TDA00–TDA03（各自的 `obb/pack.bin` 与同作 `tda00`–`tda03` 的 `*-win64vc14-release.exe`）
+
+九部作品均已接入本地音频解码、结构化映射、SQLite 索引和 GUI。rUGP 四作逐作核验 VM schema、键基址、卷布局与覆盖层；FPD 五作按 FPD 索引、可执行文件密钥表、FCD 容器与场景 XML 逐作核验。两类封装采用独立解析路径，不混用统计猜测规则。
 
 ## 调查时间线
 
@@ -40,13 +43,15 @@
 - **2026-08-23：工具检索、RioX 初试与音频提取。** 项目最初尝试 muzhi 的 RioX（age Game Graphic/Text Extractor，v1.2.143.810）提取文本；它能导出部分台词，但不支持目标语音，新版文本还存在编码问题，结果也不含语音引用或说话人。随后结合 bnnm 的 `oor-extractor` 与 vgmstream 的 OOR / VORBIS_OOR 解码支持，建立了在本地发现并验证音频流的路线，同时开始 ICI/TOC 与流密码研究。
 - **2026-08-24：格式研究、失败路线与社区协作。** 完成早期 TOC 解密、角色语音注册表与工具仓库整理。物理顺序、声学聚类、种子扩张和 DTW 时长对齐均被证明不可靠；项目发布公开求助，随后获得社区的关键线索。
 - **2026-11-12：Okusama-daze 的社区方法。** 网友 **Okusama-daze** 提供了社区方法及本地归档为 `okusama_daze_method.md` 的资料，指出应从 `CVmMsg3`、`COptimizedObs` 引用和可解码的归档偏移研究映射。项目据此重建 ML 与 MLA 的 VM schema，并实现 `counter -> rank` 映射，效果显著提高，但覆盖层、多片段和部分偏移问题仍未解决，部分角色语音依旧混入。
-- **2026-12-15：结构审计、系列扩展与完成。** 项目重新按脚本结构核验 `.rio.ruo1` 覆盖层、每条 `second_records`、尾部资源引用、卷和键基址差异以及 `CVmSound` 事件，完成本地 GUI 与全量审计，并将同一结构方法扩展至 photonflowers 与 photonmelodies。PF 覆盖层使用 `unit_size=4`；PM 四卷偏移保留超过 32 位；PM 两个特殊脚本中的 352 个 2 字节 `CRio` 引用被证实为无音频占位而非 OOR 语音。台词长度和音频时长相关性始终不参与映射决策。
+- **2026-12-15：结构审计、九作扩展与完成。** 项目重新按脚本结构核验 `.rio.ruo1` 覆盖层、每条 `second_records`、尾部资源引用、卷和键基址差异以及 `CVmSound` 事件，完成本地 GUI 与全量审计，并将结构方法扩展至 photonflowers 与 photonmelodies。PF 覆盖层使用 `unit_size=4`；PM 四卷偏移保留超过 32 位；PM 两个特殊脚本中的 352 个 2 字节 `CRio` 引用被证实为无音频占位而非 OOR 语音。随后接入 FPD 五作：从各自 PE 提取 64 KiB 密钥表并派生周期 XOR 流，解析 `obb/pack.bin`，识别 TE 在 FCD 容器上的额外块加密及 DLL 内表，再以场景 XML 的 `voice` / `id` 属性直接建立台词、人物与音频对应。台词长度和音频时长相关性始终不参与映射决策。
 
-结论是结构性的，而非统计性的：全部已审计的四作生效脚本都满足各自的结构不变量，脚本解析、资源解析与结构核验失败数均为 0。
+结论是结构性的，而非统计性的：九部已审计作品的生效脚本、FPD 场景和音频资产均满足各自的结构不变量，脚本解析、资源解析与结构核验失败数均为 0。
 
 ## 技术结论
 
-当前 ML、MLA、PF 与 PM 的映射由以下结构闭合关系确定：
+### rUGP / CRSA 四作
+
+ML、MLA、PF 与 PM 的映射由以下结构闭合关系确定：
 
 1. 存在 `.rio.ruo1` 时，以实际生效的覆盖脚本为准，按重定向区段定位到基础封包中的对应脚本位置。ML/MLA 使用 `unit_size=2`，PF 使用 `unit_size=4`；PM 没有覆盖层。
 2. 解析 `CVmMsg3`：`first_records` 给出日、英、中等文本索引；`second_records` 给出每条台词的语音片段记录。
@@ -59,55 +64,64 @@
 
 PF 的 `first_records` 固定有两个槽位：第一个为日文，第二个在不同脚本中可能是英文或中文；项目按整个脚本的字符统计判定第二槽语言，不把同一槽混写到两个语言字段。
 
+### FPD 五作
+
+Total Eclipse 与 UNLIMITED TDA00–TDA03 的映射由独立的 FPD 结构确定，不使用 `.rio` 覆盖层或 OOR 扫描：
+
+1. `obb/pack.bin` 以 `FPD\0` 开头，包含文件索引区和数据区；每个目录项记录 UTF-8 路径、相对偏移、大小与标志。程序从同作 Windows 可执行文件的 PE RVA 读取 64 KiB 静态表，与确定性 MD5 流异或得到该作周期 XOR 密钥；索引区及每个文件都从密钥流偏移 0 独立异或，不会把上一个文件的流位置带入下一个文件。
+2. FPD 内的 `.fcd` 是音频容器。TDA00–TDA03 的 FCD 主体是明文 Ogg；TE 的 `version=2,count=1,kind=2` FCD 主体另有一层自定义 Blowfish 类 16 轮块加密。其初始 P/S 表和 16 KiB 盐取自带外置 `fzmedia-win64vc14-release-dynamic.dll` 的固定 RVA，密钥由 FCD 内 12 字节盐与该 DLL 盐的 MD5 派生。解密后规范化合法 Ogg 尾部空白，再交由 `vgmstream-cli.exe` 输出 WAV。
+3. `scr/` 下（排除 `localized/`）的场景 XML 直接给出映射关系：`<message>` 与 `<message_sync>` 的 `text` 为台词，`speaker` 为显式说话人，`voice` 直接匹配 `voice/<voice>.fcd` 的文件名主干。没有长度、时长、顺序或相似度配对。
+4. 说话人直接以每条台词的 XML 显式 `speaker` 为准，并做 NFKC 与空白归一；`・` 分隔的多角色标签会拆分并归入群组，`一同`、`全員`、`たち`、`メンバー` 等群体标签不进入安全单人集合。仅当 `speaker` 缺失或为 `――` 这类占位时，才从 `voice` ID 内的角色段（如 `<数字>_<角色>_...`、`<角色>_...`）回退；同一 `voice` 文件被多条台词复用时，仍按每条台词自己的显式说话人归属，不把文件名中的角色段当成唯一人物。
+5. `<bgm_play id="...">` 与 `<se_play id="...">` 分别直接匹配 `bgm/<id>.fcd` 与 `se/<id>.fcd`；`*_stop`、`stop_all_*` 等控制命令单独记录为控制事件，不因没有对应播放资产而误报缺失。未在场景中引用的 `voice`、`bgm`、`se` 音频也全部进入本地目录。
+
 ### 本地审计结果
 
 以下数字来自维护者在**自己合法持有的副本**上运行的本地审计，仅用于说明方法验证结果；对应素材、文本与数据库不随仓库提供。
 
-| 项目 | Muv-Luv | Muv-Luv Alternative | photonflowers | photonmelodies |
-|---|---:|---:|---:|---:|
-| 实际解析的生效脚本 | 253 | 255 | 201 | 265 |
-| 含语音脚本 | 101 | 76 | 47 | 98 |
-| 实际音频片段 | 26,937 | 25,161 | 7,707 | 20,940 |
-| 无音频占位 | 0 | 0 | 0 | 352 |
-| BGM 播放引用 | 1,271 | 743 | 287 | 758 |
-| 音效播放引用 | 7,023 | 11,634 | 3,396 | 6,324 |
-| 脚本解析错误 | 0 | 0 | 0 | 0 |
-| 结构不变量失败 | 0 | 0 | 0 | 0 |
-| 未解析命令资源 | 0 | 0 | 0 | 0 |
-| 缺失语音资源 | 0 | 0 | 0 | 0 |
-| 目录未覆盖音频资产 | 0 | 0 | 0 | 0 |
+| 作品 | 封装 | 生效脚本/场景 | 含语音脚本 | 实际语音片段 | 无音频占位 | BGM 播放引用 | 音效播放引用 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Muv-Luv | rUGP/CRSA | 253 | 101 | 26,937 | 0 | 1,271 | 7,023 |
+| Muv-Luv Alternative | rUGP/CRSA | 255 | 76 | 25,161 | 0 | 743 | 11,634 |
+| photonflowers | rUGP/CRSA | 201 | 47 | 7,707 | 0 | 287 | 3,396 |
+| photonmelodies | rUGP/CRSA | 265 | 98 | 20,940 | 352 | 758 | 6,324 |
+| Total Eclipse | FPD | 159 | 155 | 18,127 | 0 | 642 | 9,362 |
+| UNLIMITED TDA00 | FPD | 13 | 12 | 2,502 | 0 | 70 | 1,275 |
+| UNLIMITED TDA01 | FPD | 17 | 16 | 5,930 | 0 | 121 | 2,318 |
+| UNLIMITED TDA02 | FPD | 122 | 120 | 5,056 | 0 | 146 | 2,214 |
+| UNLIMITED TDA03 | FPD | 106 | 100 | 5,451 | 0 | 191 | 2,183 |
 
-四部已审计作品的 80,978 条 OOR 均可在 Windows 下通过本地解码链生成 WAV。首次运行流程包含一个很小的兼容适配器，用于处理合法 OOR 中超过 vgmstream 159 包页上限或末页不足 512 字节读取窗口的情况。PM 的 352 条 `voice_placeholder` 是无音频占位，与“解码失败/缺失音频”分开统计。
+九部合计：脚本解析/场景错误 0、结构不变量失败 0、未解析命令资源 0、缺失语音资源 0、目录未覆盖资产 0。rUGP 四作的 80,978 条 OOR 与 FPD 五作的 39,462 个 FCD 音频资产（合计 120,440 个本地音频资产）均已在 Windows 下生成可读 WAV，缺失 WAV 为 0。首次运行的 OOR 流程包含小型兼容适配器，用于处理合法 OOR 中超过 vgmstream 159 包页上限或末页不足 512 字节读取窗口的情况。PM 的 352 条 `voice_placeholder` 是无音频占位，与“解码失败/缺失音频”分开统计。
 
 ## 仓库内容与本地运行
 
-仓库只提供源码、测试、格式说明和公开构建规则，不提供预生成的游戏衍生数据。当前正式接入 GUI 的 `PROFILES` 为 `ml`、`mla`、`pf`（photonflowers）和 `pm`（photonmelodies）。Total Eclipse 与 UNLIMITED TDA00-03 使用不同封装，尚未接入。
+仓库只提供源码、测试、格式说明和公开构建规则，不提供预生成的游戏衍生数据。当前正式接入 GUI 的 `PROFILES` 共九项：`ml`、`mla`、`pf`、`pm`、`te`、`tda00`、`tda01`、`tda02`、`tda03`。其中前四项走 rUGP/CRSA 路径，后五项走 FPD 路径；`muv_voice/fpd.py` 是项目自有的纯标准库实现。
 
-图形界面用于在本地浏览已生成的索引，支持按作品、类别、角色、安全单人、搜索、分页、试听、同音频引用查看和按需导出。导出结果只写入工具目录的 `local/exports/`，不会修改原始 `.rio`、`.ruo1`、`.ici` 或已解码 WAV。
+图形界面用于在本地浏览已生成的索引，支持按九部作品、类别、角色、安全单人、搜索、分页、试听、同音频引用查看和按需导出。导出结果只写入工具目录的 `local/exports/`，不会修改原始 `.rio`、`.ruo1`、`.ici`、`obb/pack.bin`、可执行文件或已解码 WAV。
 
 ### 当前运行环境是 Windows
 
 - 当前验证和支持的部署方式是 **Windows 10/11**。`start_voice_gui.cmd` 是标准 Windows 批处理启动器；`启动语音检索.cmd` 保留为中文名兼容入口，只负责转调标准启动器。启动脚本会查找 `python.exe` / `pythonw.exe`、`py` 启动器、`%LOCALAPPDATA%` 和 `%ProgramFiles%`。
-- `muv_voice` 的解密、VM 解析和映射核心是 Python 标准库代码，GUI 使用 tkinter。核心代码理论上可移植，但本项目目前没有 Linux/macOS 启动脚本，也没有在那些系统上做过 GUI 部署验证，不应把 Linux 写成当前支持环境。
-- 早期研究曾使用 Linux ELF 版本的 `oor-extractor` 与 `vgmstream-cli`，这些旧二进制已从当前仓库移除，仅保留在 Git 历史中（本地研究目录 `tools/bin/` 也不提交）。当前 Windows 首次运行使用 `tools/decoders/win64/` 中的 `oor-extractor.exe` 与 `vgmstream-cli.exe`，也可用环境变量 `MUV_VOICE_OOR_EXTRACTOR`、`MUV_VOICE_VGMSTREAM` 指定位置。其中 `oor-extractor.exe` **不随本项目分发**，由使用者按下文“自行获取或编译 `oor-extractor.exe`”从上游获取或编译。因此“历史提取用过 Linux/WSL”不等于“当前工具必须在 Linux 运行”。
+- `muv_voice` 的 CRSA 解密、FPD 解析、VM/XML 映射核心均为 Python 标准库代码，GUI 使用 tkinter。核心代码理论上可移植，但本项目目前没有 Linux/macOS 启动脚本，也没有在那些系统上做过 GUI 部署验证，不应把 Linux 写成当前支持环境。
+- 公开仓库包含 rUGP/CRSA 所需的 `tools/AgeReVerse_rUGP/` 最小解析器子集及 MIT 许可证；FPD 解析在自有的 `muv_voice/fpd.py` 中，不依赖 AgeReVerse。九部作品首次运行都需要按第 4 步准备 Windows `vgmstream-cli.exe`；rUGP 四作额外需要由使用者自行准备的 `oor-extractor.exe`，FPD 五作不需要 `oor-extractor.exe`，但需要自己的 `obb/pack.bin` 与对应 exe（TE 还需其 DLL）。
+- 早期研究曾使用 Linux ELF 版本的 `oor-extractor` 与 `vgmstream-cli`，这些旧二进制已从当前仓库移除，仅保留在 Git 历史中（本地研究目录 `tools/bin/` 也不提交）。当前 Windows 首次运行使用 `tools/decoders/win64/` 中的 `vgmstream-cli.exe`，以及仅 CRSA 需要的 `oor-extractor.exe`，也可用环境变量 `MUV_VOICE_VGMSTREAM`、`MUV_VOICE_OOR_EXTRACTOR` 指定位置。其中 `oor-extractor.exe` **不随本项目分发**，由使用者按下文“自行获取或编译 `oor-extractor.exe`”从上游获取或编译。因此“历史提取用过 Linux/WSL”不等于“当前工具必须在 Linux 运行”。
 
 ### 目录与数据边界
 
 | 路径 | 内容 | 是否进入公开提交 |
 |---|---|---|
-| `muv_voice/`、`tests/`、`docs/` | 首次准备流程、索引核心、GUI、测试、公开说明 | 是 |
+| `muv_voice/`、`tests/`、`docs/` | 首次准备流程、CRSA/FPD 解析与索引核心、GUI、测试、公开说明 | 是 |
 | `start_voice_gui.cmd` | 标准 Windows GUI 启动器 | 是 |
 | `启动语音检索.cmd` | 中文名兼容入口，转调 `start_voice_gui.cmd` | 是 |
-| `tools/AgeReVerse_rUGP/` | AgeReVerse MIT 解析代码与本地 schema/解析扩展 | 否；当前被 `.gitignore` 排除 |
-| `tools/decoders/` | 本地解码器目录：`vgmstream-cli.exe` 可随便携包附带并保留 `COPYING`；`oor-extractor.exe` 由使用者自行从上游获取或编译，不随本项目分发 | 否；当前被 `.gitignore` 排除 |
-| `tools/cache/` | 首次运行生成的 CRSA 扫描、OOR 清单、偏移表与解码失败记录 | 否 |
+| `tools/AgeReVerse_rUGP/` | AgeReVerse MIT 最小解析器子集、本地 schema/解析扩展与许可证 | 是 |
+| `tools/decoders/` | 本地解码器目录：`vgmstream-cli.exe`（九作均需）可随便携包附带并保留 `COPYING`；`oor-extractor.exe`（仅 rUGP 四作需）由使用者自行从上游获取或编译，不随本项目分发 | 否；当前被 `.gitignore` 排除 |
+| `tools/cache/` | 首次运行生成的 CRSA 扫描、OOR 清单、偏移表与各作解码失败记录 | 否 |
 | `tools/bin/` | 本地历史 Linux 研究二进制（不进入当前仓库） | 否；当前 GUI 不依赖 |
-| `local/games/` | 本地游戏只读输入 | 否 |
+| `local/games/` | 本地游戏只读输入（CRSA 的 `.rio` 等或 FPD 的 `obb/pack.bin`、exe、DLL） | 否 |
 | `local/extracted/wav/` | 本地已解码音频及角色表 | 否 |
 | `local/exports/` | GUI 导出结果 | 否 |
 | `muv_voice/data/` | `voice_atlas.sqlite`、映射 TSV、审计报告 | 否 |
 
-私有数据并不都在 `local/` 一个目录里：解析与解码依赖在 `tools/`，首次运行缓存在 `tools/cache/`，生成的数据库在 `muv_voice/data/`。这些路径都被 `.gitignore` 排除，因此**只克隆公开仓库不能直接得到可运行的完整工具**。便携工具包可附带 `tools/AgeReVerse_rUGP/` 与 `vgmstream`（保留 `COPYING`），但**不包含 `oor-extractor.exe`**；后者由使用者按第 4 步自行准备。任何分发包都不需要也不应该附带缓存、WAV 或数据库。
+公开仓库已经包含 rUGP/CRSA 所需的 `tools/AgeReVerse_rUGP/` 最小解析器子集；FPD 解析实现位于公开源码 `muv_voice/fpd.py`，只使用 Python 标准库。解码器目录 `tools/decoders/`、首次运行缓存 `tools/cache/` 与生成数据 `muv_voice/data/` 仍被 `.gitignore` 排除，因此**只克隆公开仓库后仍需按第 4 步准备解码器**：所有作品都从官方 Release 获取 `vgmstream`（保留 `COPYING` 与同目录 DLL）；若要处理 rUGP 四作，再由使用者自行从上游获取或编译 `oor-extractor.exe`。`oor-extractor.exe` **不随仓库、Release 或便携包分发**。任何分发包都不需要也不应该附带缓存、WAV 或数据库。
 
 早期的实验脚本、社区连续段标注、旧 TOC 角色表和旧版格式笔记已从当前仓库清理，完整内容仍保留在 Git 历史中。当前实现、结论和使用方式以本文件、`muv_voice/` 与 `docs/PUBLICATION_CHECKLIST.md` 为准。
 
@@ -115,8 +129,8 @@ PF 的 `first_records` 固定有两个槽位：第一个为日文，第二个在
 
 Agent 首先判断用户给的是哪一种目录：
 
-- **便携 Windows 工具包**：公开源码之外提供 `tools/AgeReVerse_rUGP/` 与 `vgmstream`（保留 `COPYING`），也接受显式设置的 `MUV_VOICE_VGMSTREAM`；**不包含 `oor-extractor.exe`**，需由使用者按第 4 步从上游获取或自行编译，再放入 `tools/decoders/win64/` 或通过 `MUV_VOICE_OOR_EXTRACTOR` 指定。它不需要预置缓存、WAV 或数据库；把用户自己的游戏目录接进 `local/games/` 后，运行 `python -m muv_voice.prepare` 即可在本地生成。
-- **只有公开 Git 克隆**：被忽略的解析器和解码器目录缺失，不能直接完成部署。不要伪造数据库/缓存或游戏素材；应先补齐获准分发的解析器与 `vgmstream`，并由使用者自行从上游获取或编译 `oor-extractor.exe`，再继续。
+- **公开 Git 克隆或便携 Windows 工具包**：两者都已包含 `tools/AgeReVerse_rUGP/`（用于 rUGP/CRSA）与 `muv_voice/fpd.py`（用于 FPD）；便携工具包也可附带 `vgmstream`（保留 `COPYING`）。无论哪种形式，都必须按第 4 步准备 `vgmstream-cli.exe`；仅当要处理 rUGP 四作时，再由使用者自行从上游获取或编译 `oor-extractor.exe`。`oor-extractor.exe` **不随仓库、Release 或便携包分发**。把用户自己的游戏目录接进 `local/games/` 后，运行 `python -m muv_voice.prepare` 即可在本地生成。
+- 不要伪造数据库、缓存或游戏素材。如果只是缺少解码器，按第 4 步补齐后继续；如果下载包缺少 `tools/AgeReVerse_rUGP/`，说明拿到的不是完整公开克隆，应重新获取当前 `main`。
 
 #### 1. 进入工具根目录
 
@@ -154,7 +168,7 @@ $env:MUV_VOICE_PYTHON = (Resolve-Path '<path-to-python.exe>').Path
 
 #### 3. 把 Steam 游戏目录接成只读输入
 
-当前代码在 `muv_voice/core.py` 的 `PROFILES` 中固定读取以下四个目录：`local\games\muvluv`、`local\games\muvluv-alternative`、`local\games\Muv-Luv photonflowers`、`local\games\Muv-Luv photonmelodies`。如果游戏位于标准 `steamapps\common` 下，可以直接让准备命令创建目录联接并开始首次运行：
+当前代码在 `muv_voice/core.py` 的 `PROFILES` 中固定读取以下九个目录：`local\games\muvluv`、`local\games\muvluv-alternative`、`local\games\Muv-Luv photonflowers`、`local\games\Muv-Luv photonmelodies`、`local\games\Muv-Luv Alternative Total Eclipse`、`local\games\Muv-Luv UNLIMITED TDA00`、`local\games\Muv-Luv UNLIMITED TDA01`、`local\games\Muv-Luv UNLIMITED TDA02`、`local\games\Muv-Luv UNLIMITED TDA03`。如果游戏位于标准 `steamapps\common` 下，可以直接让准备命令创建目录联接并开始首次运行：
 
 ```powershell
 & $python -m muv_voice.prepare --games-root '<Steam 库路径>\steamapps\common' --workers 8
@@ -168,13 +182,20 @@ cmd /c mklink /J "local\games\muvluv" "<Steam路径>\Muv-Luv"
 cmd /c mklink /J "local\games\muvluv-alternative" "<Steam路径>\Muv-Luv Alternative"
 cmd /c mklink /J "local\games\Muv-Luv photonflowers" "<Steam路径>\Muv-Luv photonflowers"
 cmd /c mklink /J "local\games\Muv-Luv photonmelodies" "<Steam路径>\Muv-Luv photonmelodies"
+cmd /c mklink /J "local\games\Muv-Luv Alternative Total Eclipse" "<Steam路径>\Muv-Luv Alternative Total Eclipse"
+cmd /c mklink /J "local\games\Muv-Luv UNLIMITED TDA00" "<Steam路径>\Muv-Luv UNLIMITED TDA00"
+cmd /c mklink /J "local\games\Muv-Luv UNLIMITED TDA01" "<Steam路径>\Muv-Luv UNLIMITED TDA01"
+cmd /c mklink /J "local\games\Muv-Luv UNLIMITED TDA02" "<Steam路径>\Muv-Luv UNLIMITED TDA02"
+cmd /c mklink /J "local\games\Muv-Luv UNLIMITED TDA03" "<Steam路径>\Muv-Luv UNLIMITED TDA03"
 ```
 
-联接只创建在工具自己的 `local\games\` 中，不修改游戏安装目录。对应目录下应直接出现该作品所需的 `.rio` 分卷、`.rio.ici` 与 `.rio.ruo1`；photonmelodies 没有 `.ruo1` 覆盖层。
+联接只创建在工具自己的 `local\games\` 中，不修改游戏安装目录。rUGP 四作目录下应直接出现该作品所需的 `.rio` 分卷、`.rio.ici` 与 `.rio.ruo1`（photonmelodies 没有 `.ruo1` 覆盖层）；FPD 五作目录下应直接出现 `obb\pack.bin`、对应 `*-win64vc14-release.exe`，其中 Total Eclipse 还需 `fzmedia-win64vc14-release-dynamic.dll`。
 
-#### 4. 自行获取或编译 `oor-extractor.exe`
+#### 4. 由使用者准备 Windows 解码器
 
-`oor-extractor.exe` **不随本项目的公开仓库、Release 或便携工具包分发**。上游 [`bnnm/vgm-tools`](https://github.com/bnnm/vgm-tools) 在提交 `d61e96fb64f0ac0644c117bc510557210b649e53` 的 `misc/oor-extractor/` 中公开了源码与 Windows 构建，但没有声明明确许可证；请直接从上游获取，或使用上游源码自行编译。准备好后放到 `tools\decoders\win64\oor-extractor.exe`，或保留在任意位置并用 `MUV_VOICE_OOR_EXTRACTOR` 指向它。
+**仅 rUGP/CRSA 四作：自行获取或编译 `oor-extractor.exe`**
+
+Total Eclipse 与 UNLIMITED TDA00–TDA03 的 FPD 路径不需要 `oor-extractor.exe`。rUGP/CRSA 四作所需的 `oor-extractor.exe` **不随本项目的公开仓库、Release 或便携工具包分发**。上游 [`bnnm/vgm-tools`](https://github.com/bnnm/vgm-tools) 在提交 `d61e96fb64f0ac0644c117bc510557210b649e53` 的 `misc/oor-extractor/` 中公开了源码与 Windows 构建，但没有声明明确许可证；请直接从上游获取，或使用上游源码自行编译。准备好后放到 `tools\decoders\win64\oor-extractor.exe`，或保留在任意位置并用 `MUV_VOICE_OOR_EXTRACTOR` 指向它。
 
 **方式 A：从上游固定提交获取现成 exe**
 
@@ -208,16 +229,16 @@ Copy-Item -LiteralPath (Join-Path $srcDir 'misc\oor-extractor\src\oor-extractor.
 $env:MUV_VOICE_OOR_EXTRACTOR = (Resolve-Path '<path-to-oor-extractor.exe>').Path
 ```
 
-**同时准备 `vgmstream-cli.exe`**
+**九部作品均需准备 `vgmstream-cli.exe`**
 
 `vgmstream` 可直接使用官方 Windows 64 位 Release r2168：[发布页](https://github.com/vgmstream/vgmstream/releases/tag/r2168)，压缩包 [vgmstream-win64.zip](https://github.com/vgmstream/vgmstream/releases/download/r2168/vgmstream-win64.zip)。解压后把包内顶层的 `vgmstream-cli.exe`、全部 DLL、`COPYING`、`README.md` 与 `USAGE.md` 一起放到 `tools\decoders\win64\vgmstream\`；DLL 必须与 `vgmstream-cli.exe` 位于同一目录。若放在其他位置，用 `MUV_VOICE_VGMSTREAM` 指向 exe，并保证同目录具有这些 DLL。
 
 #### 5. 检查便携工具链与 schema
 
-完成上一步后，下面检查解析器、两个 Windows 解码入口以及用户的四部游戏文件；`vgmstream-cli.exe` 的 DLL 必须与其位于同一目录。
+完成上一步后，下面按“完整九作部署”核对公开解析器、Windows 解码入口和用户自己的游戏文件；`vgmstream-cli.exe` 的 DLL 必须与其位于同一目录。只部署 FPD 五作时，可从 `$required` 去掉 `$crsaToolchain` 与 `$crsaGameFiles`；只准备其中几部时，同时给 `muv_voice.prepare` 传入 `--games <逗号分隔 profile> --skip-build`。
 
 ```powershell
-$requiredToolchain = @(
+$publicToolchain = @(
   'tools\AgeReVerse_rUGP\formats\rio\crypto.py',
   'tools\AgeReVerse_rUGP\formats\rio\crsa.py',
   'tools\AgeReVerse_rUGP\formats\rio\ruo.py',
@@ -225,10 +246,13 @@ $requiredToolchain = @(
   'tools\AgeReVerse_rUGP\formats\rio\crsa_vm_stream.py',
   'tools\AgeReVerse_rUGP\formats\rio\crsa_vm_schema.json',
   'tools\AgeReVerse_rUGP\tools\catalog\rio_inventory.py',
-  'tools\decoders\win64\oor-extractor.exe',
+  'muv_voice\fpd.py',
   'tools\decoders\win64\vgmstream\vgmstream-cli.exe'
 )
-$requiredGameFiles = @(
+$crsaToolchain = @(
+  'tools\decoders\win64\oor-extractor.exe'
+)
+$crsaGameFiles = @(
   'local\games\muvluv\muvluv16.rio',
   'local\games\muvluv\muvluv16.rio.002',
   'local\games\muvluv\muvluv16.rio.ici',
@@ -248,17 +272,33 @@ $requiredGameFiles = @(
   'local\games\Muv-Luv photonmelodies\photonmelodies11.rio.004',
   'local\games\Muv-Luv photonmelodies\photonmelodies11.rio.ici'
 )
+$fpdGameFiles = @(
+  'local\games\Muv-Luv Alternative Total Eclipse\obb\pack.bin',
+  'local\games\Muv-Luv Alternative Total Eclipse\te-win64vc14-release.exe',
+  'local\games\Muv-Luv Alternative Total Eclipse\fzmedia-win64vc14-release-dynamic.dll',
+  'local\games\Muv-Luv UNLIMITED TDA00\obb\pack.bin',
+  'local\games\Muv-Luv UNLIMITED TDA00\tda00-win64vc14-release.exe',
+  'local\games\Muv-Luv UNLIMITED TDA01\obb\pack.bin',
+  'local\games\Muv-Luv UNLIMITED TDA01\tda01-win64vc14-release.exe',
+  'local\games\Muv-Luv UNLIMITED TDA02\obb\pack.bin',
+  'local\games\Muv-Luv UNLIMITED TDA02\tda02-win64vc14-release.exe',
+  'local\games\Muv-Luv UNLIMITED TDA03\obb\pack.bin',
+  'local\games\Muv-Luv UNLIMITED TDA03\tda03-win64vc14-release.exe'
+)
+$required = @(
+  $publicToolchain + $crsaToolchain + $crsaGameFiles + $fpdGameFiles
+)
 $missing = @(
-  @($requiredToolchain + $requiredGameFiles) |
+  $required |
     Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) }
 )
 if ($missing.Count) { $missing; throw '工具链或游戏输入不完整' }
 '工具链与游戏输入检查通过'
 ```
 
-如果解码器放在其他位置，可设置 `MUV_VOICE_OOR_EXTRACTOR` 与 `MUV_VOICE_VGMSTREAM` 指向可执行文件，而不必放进 `tools\decoders\`。
+如果解码器放在其他位置，可用 `MUV_VOICE_VGMSTREAM` 指向 `vgmstream-cli.exe`（九作通用），用 `MUV_VOICE_OOR_EXTRACTOR` 指向 `oor-extractor.exe`（仅 rUGP/CRSA 四作使用），而不必放进 `tools\decoders\`。
 
-再确认本地 schema 同时包含四作条目；上游 AgeReVerse 原始 schema 只有 PF/PM，缺少本项目对 ML/MLA 的本地扩展，不能直接替代：
+再确认公开仓库自带的 CRSA schema 同时包含 rUGP 四作条目；上游 AgeReVerse 原始 schema 只有 PF/PM，缺少本项目对 ML/MLA 的本地扩展，不能直接替代：
 
 ```powershell
 & $python -c "import json; d=json.load(open(r'tools/AgeReVerse_rUGP/formats/rio/crsa_vm_schema.json', encoding='utf-8')); assert {'ml','mla','pf','pm'} <= set(d['games']); print(sorted(d['games']))"
@@ -272,14 +312,14 @@ if ($missing.Count) { $missing; throw '工具链或游戏输入不完整' }
 & $python -m muv_voice.prepare --workers 8
 ```
 
-该命令会扫描 CRSA、调用 `oor-extractor` 生成 OOR 偏移与清单、写出各作品偏移表、将缺失流解码到 `local/extracted/wav/`；当 vgmstream 因超长页或过短末页拒绝合法 OOR 时，会自动做无损兼容适配；最后构建 SQLite 与 TSV。已有结果会复用。`--refresh` 重新扫描元数据，`--retry-failed` 重试 `tools/cache/decode_<game>_failures.json` 中记录，`--games pf --skip-build` 可只准备单个作品而不生成不完整数据库。对当前审计的四个 Steam 版本，干净环境可解码全部 80,978 条流，缺失 WAV 为 0。
+该命令对 rUGP 四作扫描 CRSA、调用 `oor-extractor` 生成 OOR 偏移与清单并解码；对 FPD 五作读取 `obb\pack.bin` 与对应 exe/DLL，按 FPD 周期 XOR 和 FCD 容器规则解码。所有缺失音频会写到 `local/extracted/wav/`；当 vgmstream 因超长页或过短末页拒绝合法 OOR 时，会自动做无损兼容适配。完成后构建九作 SQLite 与九份 TSV。已有结果会复用。`--refresh` 重新扫描 CRSA 元数据，`--retry-failed` 重试 `tools/cache/decode_<game>_failures.json` 中记录，`--games te --skip-build` 可只准备指定作品。构建完整合并数据库要求九部作品均已准备；对当前审计的九个 Steam 版本，可解码 80,978 条 OOR 与 39,462 个 FPD 音频资产，合计 120,440 个音频文件，缺失 WAV 为 0。
 
 ```powershell
 & $python -m unittest discover -s tests -v
-& $python -c "from muv_voice import core; a=core.audit_database(); assert a['ok']; assert {'ml','mla','pf','pm'} <= set(a['games']); assert a['total_invariant_failures'] == 0; assert a['total_missing_voice_assets'] == 0; assert a['total_voice_placeholders'] == 352; print('audit ok', sorted(a['games']))"
+& $python -c "from muv_voice import core; a=core.audit_database(); assert a['ok']; assert {'ml','mla','pf','pm','te','tda00','tda01','tda02','tda03'} <= set(a['games']); assert a['total_invariant_failures'] == 0; assert a['total_missing_voice_assets'] == 0; assert a['total_voice_placeholders'] == 352; print('audit ok', sorted(a['games']))"
 ```
 
-缺少真实游戏、解析依赖或数据库时，集成测试会自动跳过，这不代表完整部署成功。PM 的 352 条 `voice_placeholder` 是无音频占位，不是缺失 WAV。结构不变量失败或缺失语音必须排查。
+缺少真实游戏、解析依赖或数据库时，集成测试会自动跳过，这不代表完整部署成功。PM 的 352 条 `voice_placeholder` 是无音频占位，不是缺失 WAV。结构不变量失败、未解析命令资源或缺失语音必须排查。
 
 #### 7. 启动 GUI 或按需刷新派生文件
 
@@ -312,13 +352,14 @@ GUI 是阻塞进程，不要在无桌面会话或 CI 中盲目启动。需要补
 ### 常见问题
 
 - 找不到 Python：设置 `MUV_VOICE_PYTHON`，或把含 Tk/Tcl 的完整 Python 放到 `runtime\python\`。
-- `ModuleNotFoundError: rUGP`：`tools/AgeReVerse_rUGP/` 缺少必要解析文件，需补齐便携工具包中的解析器组件。
-- 找不到 `oor-extractor.exe`：按第 4 步从上游固定提交获取或自行编译，放到 `tools\decoders\win64\`，或设置 `MUV_VOICE_OOR_EXTRACTOR`。本项目不随仓库、Release 或便携工具包分发该文件。
+- `ModuleNotFoundError: rUGP`：确认使用完整公开克隆，不要删除 `tools/AgeReVerse_rUGP/`；旧下载或不完整压缩包缺少该目录时，请重新获取当前 `main`。
+- 找不到 `oor-extractor.exe`：仅处理 rUGP/CRSA 四作时需要；按第 4 步从上游固定提交获取或自行编译，放到 `tools\decoders\win64\`，或设置 `MUV_VOICE_OOR_EXTRACTOR`。本项目不随仓库、Release 或便携工具包分发该文件；FPD 五作不依赖它。
 - 找不到 `vgmstream-cli.exe`：放入 `tools\decoders\win64\vgmstream\` 并保留同目录 DLL 与 `COPYING`，或设置 `MUV_VOICE_VGMSTREAM`。
-- 缺少游戏文件：检查 `local\games\` 联接或使用 `--games-root`，不要填入其他作品或猜测的封包。
+- 缺少游戏文件：检查 `local\games\` 联接或使用 `--games-root`；rUGP 需要 `.rio` 分卷、`.ici` 与对应覆盖层，FPD 需要 `obb\pack.bin`、同作 exe，TE 还需 `fzmedia-win64vc14-release-dynamic.dll`。不要填入其他作品或猜测的封包。
+- `FPD key-generator signature not found`、`unsupported TE FCD header` 或 FPD 解密失败：确认目录指向当前审计的 Steam 版本，并让 `obb\pack.bin`、同作 exe 与 TE DLL 来自同一安装目录；不同版本或错配 DLL 不能混用。
 - `unsupported CRsa schema: ml`：使用的是只有 PF/PM 的上游 schema，需恢复本地扩展的 `crsa_vm_schema.json`。
 - 解码失败：查看 `tools/cache/decode_<game>_failures.json`，再运行 `python -m muv_voice.prepare --retry-failed`；不能用其他作品音频替代缺失 WAV。
-- 缺少 `voice_atlas.sqlite`：运行 `python -m muv_voice.prepare`；只有公开源码克隆时仍需补齐解析器、`vgmstream`，并由使用者自行准备 `oor-extractor.exe`。
+- 缺少 `voice_atlas.sqlite`：运行 `python -m muv_voice.prepare`；完整合并数据库需要九作输入、九作 WAV、公开解析器与 `vgmstream`，处理 rUGP 四作时还需使用者自行准备 `oor-extractor.exe`。
 
 面向普通用户的单文件 exe 或“放进游戏根目录直接运行”的解包方式尚未实现。当前支持的交付方式是独立 Windows 工具目录配合使用者自己的本地游戏副本；`muv_voice.prepare`（或 GUI 首次运行进度）会在本地生成缓存、WAV、SQLite 与 TSV。公开仓库和 Release 仍必须排除游戏封包、已解出音频、缓存、数据库和映射导出。
 
@@ -333,7 +374,7 @@ GUI 是阻塞进程，不要在无桌面会话或 CI 中盲目启动。需要补
 
 不接受以下内容：
 
-- 游戏本体、`.rio` / `.ruo1` / `.ici` / `.exe` / `.dll` 等文件；
+- 游戏本体、`.rio` / `.ruo1` / `.ici` / `.pak` / `.fcd` / `obb/pack.bin` / `.exe` / `.dll` 等文件；
 - 提取出的 `.oor`、`.wav`、`.mp3`、`.ogg` 或其他音频片段；
 - 完整或批量的脚本原文、台词翻译、角色语音对照表；
 - `voice_atlas.sqlite`、映射 TSV/JSON、扫描缓存和包含大量游戏文本的日志；
@@ -348,7 +389,7 @@ GUI 是阻塞进程，不要在无桌面会话或 CI 中盲目启动。需要补
 ### 格式研究、解析器与解码器
 
 - **muzhi / RioX（age Game Graphic/Text Extractor RioX，v1.2.143.810）**：项目最初使用的文本提取工具。它虽然无法提供新版 rUGP 的语音数据，在新作文本上也有编码限制，且结果不含语音引用和说话人信息，但它是本项目从 RIO 文本提取起步的入口；感谢 RioX 在 rUGP 文本与图形对象提取上的长期研究与工具贡献。
-- **RepressedAlliance / AgeReVerse 贡献者**（[仓库](https://github.com/RepressedAlliance/AgeReVerse)）：其公开的 rUGP/RIO、CRSA、RUO 与 VM 流解析实现和格式说明，为本项目提供了最重要的参考架构。本项目核对的上游 `main` 为 `a792512b75a22207aa064da2f8e965427c608d45`，上游 License 为 MIT（Copyright (c) 2026 Yi Shen and contributors）。本地容器解密与解析直接复用了其 `crypto.py`、`crsa.py`、`ruo.py`、`references.py`、`crsa_vm_pool.py` 与 `rio_inventory.py`；`crsa_vm_stream.py` 基于上游版本补充了 `CMN_Time_Bezier`、`CNormalCamera` 等本地解析分支，`crsa_vm_schema.json` 则扩展了 ML / MLA 的字段描述。本项目在其上完成 `.rio.ruo1` 覆盖层、多卷、`counter -> rank`、台词、片段、角色与资产的完整映射和审计。若后续随便携工具分发相关文件，将保留上游 MIT 许可证、版权声明及文件内既有的 GARbro 声明。
+- **RepressedAlliance / AgeReVerse 贡献者**（[仓库](https://github.com/RepressedAlliance/AgeReVerse)）：其公开的 rUGP/RIO、CRSA、RUO 与 VM 流解析实现和格式说明，为本项目提供了最重要的参考架构。本项目核对的上游 `main` 为 `a792512b75a22207aa064da2f8e965427c608d45`，上游 License 为 MIT（Copyright (c) 2026 Yi Shen and contributors）。本地容器解密与解析直接复用了其 `crypto.py`、`crsa.py`、`ruo.py`、`references.py`、`crsa_vm_pool.py` 与 `rio_inventory.py`；`crsa_vm_stream.py` 基于上游版本补充了 `CMN_Time_Bezier`、`CNormalCamera` 等本地解析分支，`crsa_vm_schema.json` 则扩展了 ML / MLA 的字段描述。本项目在其上完成 `.rio.ruo1` 覆盖层、多卷、`counter -> rank`、台词、片段、角色与资产的完整映射和审计。`muv_voice` 所需的最小解析器子集已放在公开目录 `tools/AgeReVerse_rUGP/`，随附上游 MIT 许可证，并保留 `rio_inventory.py` 内既有的 GARbro 声明。FPD 五作的 `muv_voice/fpd.py` 是项目自有标准库实现，没有复用或内嵌 AgeReVerse 代码。
 - **morkt / GARbro 项目**（[仓库](https://github.com/morkt/GARbro)）：`ArcRIO.cs` 的读加密、ICI 转置、TOC 目录结构和类名解码资料，是早期 RIO/TOC 研究的重要基础。本项目使用的 `rio_inventory.py` 是 AgeReVerse 对 GARbro MIT 代码的维护型 Python 移植，文件内保留了原始版权与许可声明；AgeReVerse 与本项目都在这一公开成果之上继续处理新版封包。GARbro 对 schema-4 新封包的历史限制，也促使本项目继续重建新版 VM schema、覆盖层与多卷逻辑。
 - **bnnm / vgm-tools 与 `oor-extractor` 贡献者**（[仓库](https://github.com/bnnm/vgm-tools)）：其 `oor-extractor` 源码、示例和 `.oor` 扫描思路，让项目第一次有可操作的路线从加密 TOC 之外定位 OOR 音频流。早期本地 Linux 构建对 `memmapping.c` 的 `fstat` 描述符和 `memmapping.h` 的头文件包含做过移植修补。没有这些公开研究和示例，项目会重复消耗大量时间在音频入口定位上。
 - **vgmstream 项目及贡献者**（[仓库](https://github.com/vgmstream/vgmstream)）：vgmstream 的 OOR / VORBIS_OOR 解码支持是本地音频流验证的权威依据。早期研究曾用源码在本地编译 `vgmstream-cli` 并链接 libogg / libvorbis；它帮助确认某个偏移处究竟是否存在可解码音频，也帮助发现了早期扫描阈值漏掉短语音的问题。完整的 vgmstream 版权与许可声明保留在 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
@@ -365,7 +406,7 @@ GUI 是阻塞进程，不要在无桌面会话或 CI 中盲目启动。需要补
 
 - **KaramachiA217（项目发起者与维护者）**：发起并持续推进了本项调查，完成了早期工具检索、TOC/OOR 实验、公开求助、多轮映射试错，以及最终本地结构映射工作台与公开说明的整理。公开仓库建立在这一长期工作的基础上。
 - **参与早期试听核对、问题反馈和独立讨论的测试者**：本地试听暴露了错误对齐、分支顺序错位、多人片段混入单一角色，以及相关性验证造成的虚假信心。这些失败直接促成了后来把“安全单人”“群体/多人”“未标注旁白”分开，并改用脚本级结构不变量作为验收依据。
-- **本地 Muv-Luv Voice Tools 工作的维护者与代码审查参与者**：本项目在本地完成了 VM schema 解析补丁、`.rio.ruo1` 覆盖层映射、ML 多卷与 MLA 第三卷键基址处理、多片段保留、同音频多处引用、`CVmSound` BGM/音效索引、SQLite 统一目录、查询与导出 GUI、回归测试及文档边界整理。自有源码采用 MIT 许可证，第三方历史声明单独保留。
+- **本地 Muv-Luv Voice Tools 工作的维护者与代码审查参与者**：本项目在本地完成了 VM schema 解析补丁、`.rio.ruo1` 覆盖层映射、ML 多卷与 MLA 第三卷键基址处理、多片段保留、同音频多处引用、`CVmSound` BGM/音效索引，以及 FPD 索引、可执行文件密钥表、FCD 容器、TE/DLL 解密、XML 直接映射、SQLite 统一目录、查询与导出 GUI、回归测试及文档边界整理。自有源码采用 MIT 许可证，第三方历史声明单独保留。
 - **使用并反馈本地 GUI 的测试者**：关于筛选、缺失音频标记、导出目录和中文界面措辞的反馈，使工具更适合本地检索，同时也确保它不会把游戏素材打包进仓库或 Release。
 
 ### 作品与权利持有人

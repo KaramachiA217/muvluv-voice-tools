@@ -188,23 +188,25 @@ class MappingDatabaseTests(unittest.TestCase):
         self.assertEqual(audit["total_unresolved_command_assets"], 0)
         self.assertEqual(audit["total_missing_voice_assets"], 0)
         self.assertEqual(audit["total_catalog_uncovered_assets"], 0)
+        expected_clips = {
+            "ml": 26937,
+            "mla": 25161,
+            "pf": 7707,
+            "pm": 20940,
+            "te": 18127,
+            "tda00": 2502,
+            "tda01": 5930,
+            "tda02": 5056,
+            "tda03": 5451,
+        }
+        self.assertTrue(set(expected_clips) <= set(audit["games"]))
         with core.connect() as conn:
-            ml = conn.execute(
-                "SELECT COUNT(*) FROM voice_clips WHERE game_id='ml'"
-            ).fetchone()[0]
-            mla = conn.execute(
-                "SELECT COUNT(*) FROM voice_clips WHERE game_id='mla'"
-            ).fetchone()[0]
-            pf = conn.execute(
-                "SELECT COUNT(*) FROM voice_clips WHERE game_id='pf'"
-            ).fetchone()[0]
-            pm = conn.execute(
-                "SELECT COUNT(*) FROM voice_clips WHERE game_id='pm'"
-            ).fetchone()[0]
-            self.assertEqual(ml, 26937)
-            self.assertEqual(mla, 25161)
-            self.assertEqual(pf, 7707)
-            self.assertEqual(pm, 20940)
+            for game_id, expected in expected_clips.items():
+                actual = conn.execute(
+                    "SELECT COUNT(*) FROM voice_clips WHERE game_id=?",
+                    (game_id,),
+                ).fetchone()[0]
+                self.assertEqual(actual, expected, game_id)
             self.assertEqual(audit["total_voice_placeholders"], 352)
             placeholders = conn.execute(
                 """

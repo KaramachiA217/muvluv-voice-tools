@@ -232,7 +232,7 @@ class VoiceAtlasApp:
         self.root = root
         self.root.title("Muv-Luv 语音地图")
         self.root.geometry("1400x860")
-        self.root.minsize(1120, 700)
+        self.root.minsize(1150, 720)
         self.root.configure(bg=COLORS["bg"])
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 
@@ -250,7 +250,14 @@ class VoiceAtlasApp:
         self._category_id_to_display: dict[str, str] = {}
         self._character_display_to_name: dict[str, str] = {}
         self._character_name_to_display: dict[str, str] = {}
-        self.db_ready = core.DEFAULT_DB.is_file()
+        self.db_ready = False
+        if core.DEFAULT_DB.is_file():
+            try:
+                self.db_ready = (
+                    core.get_meta().get("builder_version") == core.BUILDER_VERSION
+                )
+            except Exception:
+                self.db_ready = False
 
         self._configure_fonts()
         self._configure_styles()
@@ -372,6 +379,18 @@ class VoiceAtlasApp:
             foreground=[("active", COLORS["text"])],
         )
         style.configure(
+            "SidebarGame.TCheckbutton",
+            background=COLORS["sidebar"],
+            foreground=COLORS["text"],
+            font=self.fonts["small"],
+            padding=(0, 2),
+        )
+        style.map(
+            "SidebarGame.TCheckbutton",
+            background=[("active", COLORS["sidebar"])],
+            foreground=[("active", COLORS["text"])],
+        )
+        style.configure(
             "White.TCheckbutton",
             background=COLORS["surface"],
             foreground=COLORS["text"],
@@ -486,7 +505,7 @@ class VoiceAtlasApp:
     def _build_layout(self) -> None:
         root = self.root
         root.grid_rowconfigure(1, weight=1)
-        root.grid_columnconfigure(0, weight=0, minsize=248)
+        root.grid_columnconfigure(0, weight=0, minsize=276)
         root.grid_columnconfigure(1, weight=1, minsize=480)
         root.grid_columnconfigure(2, weight=0, minsize=392)
 
@@ -538,7 +557,7 @@ class VoiceAtlasApp:
         self.rebuild_button.pack(side="left")
 
     def _build_sidebar(self) -> None:
-        outer = tk.Frame(self.root, bg=COLORS["sidebar"], width=248)
+        outer = tk.Frame(self.root, bg=COLORS["sidebar"], width=276)
         outer.grid(row=1, column=0, sticky="nsew")
         outer.grid_propagate(False)
         border = tk.Frame(self.root, bg=COLORS["border"], width=1)
@@ -566,7 +585,7 @@ class VoiceAtlasApp:
                 content,
                 text=title,
                 variable=variable,
-                style="Sidebar.TCheckbutton",
+                style="SidebarGame.TCheckbutton",
                 command=self._on_games_changed,
             ).pack(fill="x")
 
@@ -1043,15 +1062,14 @@ class VoiceAtlasApp:
     def _refresh_header_meta(self) -> None:
         stats = self.meta.get("build_stats", {}) if self.meta else {}
         games = stats.get("games", {})
-        parts: list[str] = []
-        for game_id, profile in core.PROFILES.items():
-            data = games.get(game_id)
-            if data:
-                parts.append(f"{profile.short_title} {data.get('voice_clips', 0):,}")
+        total_voice_clips = sum(
+            int(data.get("voice_clips") or 0) for data in games.values()
+        )
         built_at = str(self.meta.get("built_at") or "")[:16].replace("T", " ")
-        if parts:
+        if games:
+            summary = f"{len(games)} 部作品 · {total_voice_clips:,} 条语音"
             suffix = f" · 构建 {built_at}" if built_at else ""
-            self.header_meta_var.set(" · ".join(parts) + suffix)
+            self.header_meta_var.set(summary + suffix)
         else:
             self.header_meta_var.set("")
 

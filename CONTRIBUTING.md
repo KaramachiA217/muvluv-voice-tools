@@ -7,7 +7,7 @@
 以下内容不得出现在 Issue、Discussion、Pull Request、提交记录或 Release 中：
 
 - 游戏本体、安装目录、更新包、游戏可执行文件、动态库及任何游戏封包；
-- `.rio`、`.ruo`、`.ruo1`、`.ici`、`.oor` 等容器或音频流文件；
+- `.rio`、`.ruo`、`.ruo1`、`.ici`、`.oor`、`.pak`、`.fcd`、`obb/pack.bin` 等容器或音频流文件；
 - 提取或转码后的语音、BGM、音效、WAV、MP3、OGG、FLAC 等音频；
 - 完整或批量游戏脚本、台词原文、翻译文本、角色语音对照表；
 - `voice_atlas.sqlite`、`*_voice_atlas.tsv`、映射 JSON、扫描日志、偏移缓存及其他可重建游戏内容的批量输出；
@@ -32,13 +32,13 @@
 python -m unittest discover -s tests -v
 ```
 
-在带有解析器、Windows 解码器和自有游戏目录联接的本地工具目录中，首次准备与断点续跑命令：
+在带有 Windows 解码器和自有游戏目录联接的本地工具目录中（公开仓库已包含最小解析器子集），首次准备与断点续跑命令：
 
 ```powershell
 python -m muv_voice.prepare --workers 8
 ```
 
-依赖真实游戏封包的集成测试在没有本地副本时会自动跳过。新增测试应优先覆盖不变量、偏移计算、导出行为和合成输入，不要依赖维护者机器上的绝对路径。`prepare` 生成的扫描缓存、WAV、SQLite 与 TSV 均属于本地派生数据，不得提交。
+依赖真实游戏封包的集成测试在没有本地副本时会自动跳过；FPD 另有不依赖游戏数据的合成 PE、pack、FCD 与 XML 测试。新增测试应优先覆盖不变量、偏移计算、导出行为和合成输入，不要依赖维护者机器上的绝对路径。`prepare` 生成的扫描缓存、WAV、SQLite 与 TSV 均属于本地派生数据，不得提交。
 
 ## 提交 Pull Request 前
 
@@ -52,4 +52,4 @@ python -m muv_voice.prepare --workers 8
 
 ## 关于历史社区标注
 
-早期社区人工验证记录（如 `data/muvluv_runs.csv`、`data/attribution_muvluv.*` 及连续段标注流程）已从当前仓库清理，仅保留在 Git 历史中，不再是当前四作映射的来源。当前映射以脚本中的 `CVmMsg3`、语音 `counter`、尾部 `COptimizedObs` 结构不变量为准；历史标注只能用于交叉核验，不能覆盖结构结果，也不应吸收未经确认的大段猜测标注。
+早期社区人工验证记录（如 `data/muvluv_runs.csv`、`data/attribution_muvluv.*` 及连续段标注流程）已从当前仓库清理，仅保留在 Git 历史中，不再是当前九作映射的来源。rUGP 四作以脚本中的 `CVmMsg3`、语音 `counter`、尾部 `COptimizedObs` 结构不变量为准；FPD 五作以可执行文件密钥表、FPD/FCD 容器和场景 XML 的 `voice` / `id` 直接引用为准。历史标注只能用于交叉核验，不能覆盖结构结果，也不应吸收未经确认的大段猜测标注。

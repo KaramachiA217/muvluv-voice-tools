@@ -34,7 +34,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-The historical Linux `bin/vgmstream-cli` binary used during early research was removed from the current tree and remains only in Git history; it was a compiled build linked against libogg and libvorbis (BSD-style license, Copyright (c) 1994-2020 Xiph.Org Foundation). The current first-run pipeline uses Windows `vgmstream-cli.exe` r2168 from the official release (`https://github.com/vgmstream/vgmstream/releases/tag/r2168`, asset `vgmstream-win64.zip`) when present under the ignored local `tools/decoders/win64/vgmstream/` directory; its `COPYING`, `README.md`, and `USAGE.md` are kept alongside it. This local staging tree is not part of the current public repository.
+The historical Linux `bin/vgmstream-cli` binary used during early research was removed from the current tree and remains only in Git history; it was a compiled build linked against libogg and libvorbis (BSD-style license, Copyright (c) 1994-2020 Xiph.Org Foundation). The current first-run pipeline uses Windows `vgmstream-cli.exe` r2168 from the official release (`https://github.com/vgmstream/vgmstream/releases/tag/r2168`, asset `vgmstream-win64.zip`) when present under the ignored local `tools/decoders/win64/vgmstream/` directory; its `COPYING`, `README.md`, and `USAGE.md` are kept alongside it. The same executable decodes both rUGP `.oor` streams and decrypted FPD `.fcd` / Ogg payloads. This local staging tree is not part of the current public repository.
 
 ## oor-extractor / bnnm vgm-tools
 
@@ -52,9 +52,9 @@ Source: https://github.com/RepressedAlliance/AgeReVerse
 Reviewed upstream revision: `a792512b75a22207aa064da2f8e965427c608d45` (`main`)
 License: MIT License, Copyright (c) 2026 Yi Shen and contributors
 
-Use in this project: the local rUGP parser directly reuses AgeReVerse's `crypto.py`, `crsa.py`, `ruo.py`, `references.py`, `crsa_vm_pool.py`, and `rio_inventory.py`. The local `crsa_vm_stream.py` is based on the upstream parser and adds `CMN_Time_Bezier` and `CNormalCamera` handling. The local `crsa_vm_schema.json` extends the upstream PF/PM metadata with ML/MLA field descriptors.
+Use in this project: the rUGP parser directly reuses AgeReVerse's `crypto.py`, `crsa.py`, `ruo.py`, `crsa_vm_pool.py`, and `rio_inventory.py`. The local `crsa_vm_stream.py` is based on the upstream parser and adds `CMN_Time_Bezier` and `CNormalCamera` handling. The local `crsa_vm_schema.json` extends the upstream PF/PM metadata with ML/MLA field descriptors.
 
-`rio_inventory.py` is AgeReVerse's maintained Python port of MIT-licensed GARbro code and retains the original GARbro notice. Preserve both the AgeReVerse MIT notice below and the GARbro notice contained in that file if the files are redistributed. The local `tools/` tree is excluded from the current public candidate until the required subset and notices are packaged deliberately.
+The public repository redistributes the minimal runtime subset under `tools/AgeReVerse_rUGP/` together with AgeReVerse's `LICENSE` and a subset README. `rio_inventory.py` is AgeReVerse's maintained Python port of MIT-licensed GARbro code and retains the original GARbro notice. Preserve both the AgeReVerse MIT notice below and the GARbro notice contained in that file in redistributed copies. Decoders, caches, and game-derived data remain outside this subset. The FPD implementation in `muv_voice/fpd.py` is original project code using only the Python standard library; it does not incorporate AgeReVerse, GARbro, or other third-party source and does not depend on `oor-extractor.exe`.
 
 ```text
 MIT License
@@ -90,9 +90,9 @@ Use in this project: RioX was the first RIO text-extraction tool tried at the st
 
 Source: https://github.com/morkt/GARbro
 
-Use in this project: `ArcRIO.cs` and TOC decryption/directory-layout references. The local `rio_inventory.py` comes through AgeReVerse as a maintained Python port of GARbro's MIT-licensed `ArcRIO.cs`.
+Use in this project: `ArcRIO.cs` and TOC decryption/directory-layout references. The `rio_inventory.py` included through AgeReVerse is a maintained Python port of GARbro's MIT-licensed `ArcRIO.cs`.
 
-`tools/AgeReVerse_rUGP/tools/catalog/rio_inventory.py` contains an upstream MIT copyright and permission notice for GARbro-derived code. Preserve that notice if the file is ever redistributed.
+`tools/AgeReVerse_rUGP/tools/catalog/rio_inventory.py` is redistributed in the public repository and contains an upstream MIT copyright and permission notice for GARbro-derived code. Preserve that notice in redistributed copies.
 
 ## deoptimizeobs and early OOR research
 

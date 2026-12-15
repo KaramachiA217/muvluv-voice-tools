@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import core
+from . import core, fpd
 
 
 ROOT = core.ROOT
@@ -29,6 +29,14 @@ STEAM_FOLDER_NAMES = {
     "mla": ("Muv-Luv Alternative", "MuvLuv Alternative", "muvluv-alternative"),
     "pf": ("Muv-Luv photonflowers", "Muv-Luv Photonflowers"),
     "pm": ("Muv-Luv photonmelodies", "Muv-Luv Photonmelodies"),
+    "te": (
+        "Muv-Luv Alternative Total Eclipse",
+        "MuvLuv Alternative Total Eclipse",
+    ),
+    "tda00": ("Muv-Luv UNLIMITED TDA00", "MuvLuv UNLIMITED TDA00"),
+    "tda01": ("Muv-Luv UNLIMITED TDA01", "MuvLuv UNLIMITED TDA01"),
+    "tda02": ("Muv-Luv UNLIMITED TDA02", "MuvLuv UNLIMITED TDA02"),
+    "tda03": ("Muv-Luv UNLIMITED TDA03", "MuvLuv UNLIMITED TDA03"),
 }
 DEFAULT_WORKERS = min(8, os.cpu_count() or 4)
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -148,8 +156,11 @@ def link_games_root(
         )
         if source is None:
             continue
-        destination = ROOT / profile.volume_paths[0]
-        destination = destination.parent
+        destination = (
+            ROOT / profile.game_dir_path
+            if profile.game_dir_path
+            else (ROOT / profile.volume_paths[0]).parent
+        )
         if destination.exists():
             continue
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -185,6 +196,10 @@ def validate_profile(profile: core.GameProfile) -> list[int]:
         profile.overlay_file is None or not profile.overlay_file.is_file()
     ):
         missing.append(str(ROOT / profile.overlay_path))
+    if profile.executable_file is not None and not profile.executable_file.is_file():
+        missing.append(str(profile.executable_file))
+    if profile.codec_dll_file is not None and not profile.codec_dll_file.is_file():
+        missing.append(str(profile.codec_dll_file))
     if missing:
         listing = "\n  ".join(missing)
         raise PrepareError(
@@ -801,6 +816,80 @@ def _decode_streams(
     }
 
 
+def _prepare_fpd_profile(
+    profile: core.GameProfile,
+    *,
+    workers: int,
+    refresh: bool,
+    retry_failed: bool,
+    progress: Callable[[str], None] | None,
+) -> dict[str, Any]:
+    del refresh
+    pack = fpd.load_pack(profile)
+    audio = fpd.audio_entries(pack.entries)
+    script_count = len(fpd.scene_entries(pack.entries))
+    profile.wav_root.mkdir(parents=True, exist_ok=True)
+    missing = [
+        entry
+        for entry in audio
+        if core._read_wav_info(fpd.wav_path(profile, entry)) is None
+    ]
+    failures_path = _failure_path(profile)
+    valid_indices = {entry.index for entry in audio}
+    recorded = {
+        index: error
+        for index, error in _load_failures(failures_path).items()
+        if index in valid_indices
+    }
+    pending = (
+        missing
+        if retry_failed
+        else [entry for entry in missing if entry.index not in recorded]
+    )
+    decode_errors: dict[int, str] = {}
+    if pending:
+        vgmstream = find_vgmstream()
+        _progress(
+            f"[{profile.short_title}] decoding {len(pending):,} FPD audio files "
+            f"with {max(1, int(workers))} workers",
+            progress,
+        )
+        decode_errors = fpd.decode_audio_entries(
+            profile,
+            pack,
+            pending,
+            vgmstream,
+            workers=workers,
+            cache_dir=CACHE_DIR,
+            progress=progress,
+        )
+    merged = dict(recorded)
+    for entry in pending:
+        merged.pop(entry.index, None)
+    merged.update(decode_errors)
+    _write_json(
+        failures_path,
+        [{"index": index, "error": merged[index]} for index in sorted(merged)],
+    )
+    final_missing = [
+        entry
+        for entry in audio
+        if core._read_wav_info(fpd.wav_path(profile, entry)) is None
+    ]
+    _progress(
+        f"[{profile.short_title}] ready: {script_count:,} scripts, "
+        f"{len(audio):,} streams, {len(final_missing):,} undecoded",
+        progress,
+    )
+    return {
+        "scripts": script_count,
+        "streams": len(audio),
+        "decoded": len(pending) - len(decode_errors),
+        "decode_failed": len(decode_errors),
+        "undecoded": len(final_missing),
+    }
+
+
 def prepare_profile(
     game_id: str,
     *,
@@ -813,6 +902,14 @@ def prepare_profile(
         raise PrepareError(f"Unknown game profile: {game_id}")
     profile = core.PROFILES[game_id]
     validate_profile(profile)
+    if profile.format_kind == "fpd":
+        return _prepare_fpd_profile(
+            profile,
+            workers=workers,
+            refresh=refresh,
+            retry_failed=retry_failed,
+            progress=progress,
+        )
     script_count = ensure_crsa_scan(profile, refresh=refresh, progress=progress)
 
     manifest_path = _manifest_path(profile)
@@ -909,7 +1006,7 @@ def prepare_all(
         raise PrepareError(f"Unknown game profiles: {', '.join(unknown)}")
     if build and set(selected) != set(core.PROFILES):
         raise PrepareError(
-            "All four profiles must be prepared before building the combined database; "
+            "All profiles must be prepared before building the combined database; "
             "use --skip-build to prepare a subset only."
         )
     profile_stats: dict[str, Any] = {}
@@ -931,19 +1028,19 @@ def prepare_all(
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=(
-            "Prepare local CRSA scans, OOR indexes, decoded WAV files, "
+            "Prepare local rUGP CRSA scans, FPD packs, decoded WAV files, "
             "and the SQLite atlas from read-only game archives."
         )
     )
     parser.add_argument(
         "--games-root",
         type=Path,
-        help="Directory containing the four Steam game folders; creates local/games junctions.",
+        help="Directory containing the supported Steam game folders; creates local/games junctions.",
     )
     parser.add_argument(
         "--games",
         default="all",
-        help="Comma-separated profiles: ml,mla,pf,pm (default: all).",
+        help="Comma-separated profiles: ml,mla,pf,pm,te,tda00,tda01,tda02,tda03 (default: all).",
     )
     parser.add_argument(
         "--workers",
