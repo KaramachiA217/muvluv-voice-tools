@@ -18,7 +18,7 @@ python -m muv_voice.prepare --workers 8
 
 1. 对 rUGP/CRSA 四作扫描各卷内的 CRSA 脚本，合并写入 `tools/cache/crsa_scan*.json`，调用 `oor-extractor` 列出 OOR 流并写入偏移表；
 2. 对 FPD 五作解析 `obb/pack.bin`，从同作 PE 提取 FPD 密钥表，TE 还从 `fzmedia-win64vc14-release-dynamic.dll` 读取 FCD 解密表；缺失 FPD 音频直接写入 `decode_<game>_failures.json`；
-3. 切取缺失 OOR/FCD 并调用 `vgmstream-cli.exe` 解码到 `local/extracted/wav/`；已有可读 WAV 会跳过；
+3. 切取缺失 OOR/FCD 并调用 `vgmstream-cli.exe` 解码到 `local/extracted/wav/`；FPD 的 WAV 临时文件直接写在最终目录内再同目录原子替换，以继承目标目录的 Windows ACL；已有可读 WAV 会跳过；
 4. 对 vgmstream 因 159 包页上限或 512 字节末页读取窗口拒绝的合法 OOR，进行无损分页或尾部补零后重试；
 5. 调用 `muv_voice.core` 生成九作 `data/voice_atlas.sqlite`、九份 TSV 与审计报告。
 

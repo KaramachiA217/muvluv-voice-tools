@@ -1,11 +1,15 @@
 from pathlib import Path
 import os
+import shutil
 import sqlite3
 import struct
+import subprocess
 import sys
 import tempfile
 import types
 import unittest
+import uuid
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,6 +32,18 @@ def _wav_bytes() -> bytes:
         + struct.pack("<I", len(data))
         + data
     )
+
+
+def _acl_has_inherited_entries(path: Path) -> bool:
+    result = subprocess.run(
+        ["icacls", str(path)],
+        capture_output=True,
+        text=True,
+        errors="replace",
+    )
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr or result.stdout)
+    return "(I)" in result.stdout
 
 
 def _build_pe_with_key_table(key: bytes) -> bytes:
@@ -124,6 +140,57 @@ class FpdFormatTests(unittest.TestCase):
         self.assertEqual(fpd.normalize_ogg(page + b"\x0a"), page)
         with self.assertRaises(ValueError):
             fpd.normalize_ogg(page + b"junk")
+
+    @unittest.skipUnless(
+        os.name == "nt" and shutil.which("icacls"),
+        "Windows ACL inheritance is required",
+    )
+    def test_decoded_wav_inherits_destination_permissions(self):
+        ogg = b"OggS" + bytes(22) + b"\x00"
+        fcd = b"FCD\0" + struct.pack(">HHI", 1, 0, 12) + ogg
+        root = ROOT / f"_fpd_acl_test_{os.getpid()}_{uuid.uuid4().hex}"
+        root.mkdir()
+        try:
+            target_dir = root / "wav"
+            target_dir.mkdir()
+            control = target_dir / "control.bin"
+            control.write_bytes(b"control")
+            self.assertTrue(_acl_has_inherited_entries(control))
+
+            pack_path = root / "pack.bin"
+            pack_path.write_bytes(fcd)
+            cache_dir = root / "cache"
+            cache_dir.mkdir()
+            scratch_dir = Path(tempfile.mkdtemp(prefix="scratch_", dir=cache_dir))
+            state = fpd._WorkerState(
+                pack=pack_path.open("rb"),
+                key=bytes(fpd.KEY_LENGTH),
+                data_start=0,
+                vgmstream="fake-vgmstream",
+                scratch_dir=scratch_dir,
+                te_cipher=None,
+            )
+            target = target_dir / "decoded.wav"
+
+            def fake_run(command, **_kwargs):
+                Path(command[2]).write_bytes(_wav_bytes())
+                return types.SimpleNamespace(returncode=0, stderr=b"")
+
+            try:
+                with mock.patch.object(fpd, "_WORKER_STATE", state), mock.patch.object(
+                    fpd.subprocess, "run", side_effect=fake_run
+                ):
+                    results = fpd._decode_fpd_batch(
+                        [(1, 0, len(fcd), str(target))]
+                    )
+            finally:
+                state.pack.close()
+
+            self.assertEqual(results, [(1, None)])
+            self.assertTrue(_acl_has_inherited_entries(target))
+        finally:
+            if root.parent == ROOT:
+                shutil.rmtree(root, ignore_errors=True)
 
     def test_synthetic_pack_populates_catalog_without_game_data(self):
         key = bytes(range(256)) * 256

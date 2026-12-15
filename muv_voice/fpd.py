@@ -466,10 +466,10 @@ def _decode_fpd_batch(batch: Sequence[tuple[int, int, int, str]]) -> list[tuple[
         raise RuntimeError("FPD decode worker was not initialized")
     results: list[tuple[int, str | None]] = []
     input_path = state.scratch_dir / f"input_{os.getpid()}.ogg"
-    output_path = state.scratch_dir / f"output_{os.getpid()}.wav"
     xor = PeriodicXor(state.key)
     for entry_index, entry_offset, entry_size, target_text in batch:
         target = Path(target_text)
+        output_path = target.parent / f".{target.name}.{os.getpid()}.tmp"
         try:
             state.pack.seek(state.data_start + entry_offset)
             encrypted = state.pack.read(entry_size)
@@ -477,6 +477,7 @@ def _decode_fpd_batch(batch: Sequence[tuple[int, int, int, str]]) -> list[tuple[
                 raise ValueError(f"short FPD read for entry {entry_index}")
             raw_fcd = xor.apply(encrypted)
             ogg = normalize_ogg(decrypt_fcd(raw_fcd, state.te_cipher))
+            target.parent.mkdir(parents=True, exist_ok=True)
             input_path.write_bytes(ogg)
             if output_path.exists():
                 output_path.unlink()
@@ -492,7 +493,6 @@ def _decode_fpd_batch(batch: Sequence[tuple[int, int, int, str]]) -> list[tuple[
                 raise RuntimeError(
                     f"vgmstream failed for entry {entry_index}: {detail or completed.returncode}"
                 )
-            target.parent.mkdir(parents=True, exist_ok=True)
             os.replace(output_path, target)
             results.append((entry_index, None))
         except Exception as error:

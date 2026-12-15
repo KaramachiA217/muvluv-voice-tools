@@ -46,8 +46,8 @@
 1. 当前公开树与差异中受版本控制的文件均为源码、测试、文档、许可证、启动脚本或白名单内的 MIT 解析器文件；不含 `.rio`、`.ruo*`、`.ici`、`.pak`、`.fcd`、`obb/pack.bin`、`.oor`、`.wav`、`.mp3`、`.ogg`、`.flac`、`.sqlite*`、`.tsv`、`.exe`、`.dll` 等禁止文件。
 2. 九作合并库 `core.audit_database()` 返回 `ok=true`：脚本/场景解析错误 0、结构不变量失败 0、未解析命令资源 0、缺失语音资源 0、目录未覆盖资产 0；PM 的 352 条 `voice_placeholder` 单独统计且不视为缺失 WAV。
 3. 本地真实数据解码结果：rUGP/CRSA 四作 80,978 条 OOR 与 FPD 五作 39,462 个 FCD 音频资产合计 120,440 个 WAV，全部存在且可读；每一部的 `decode_<game>_failures.json` 均为空数组。FPD 重复运行 `python -m muv_voice.prepare --games tda00 --workers 8 --skip-build` 返回 `decoded=0, undecoded=0`。
-4. 带本地九作数据运行 `python -m unittest discover -s tests -v`：24 项全部通过，包括九作精确语音片段数、五部 FPD 计数/审计、显式 `speaker` 与语音文件复用人物的归属核验、TE 目录筛选与导出、OOR 兼容适配和合成 FPD 解析测试。
-5. 在只复制公开非忽略文件、无游戏数据、无数据库、无解码器的隔离目录运行同一测试命令：退出码 0；24 项全部执行，依赖真实游戏/数据库的集成项按预期跳过，合成与单元项通过。
+4. 带本地九作数据运行 `python -m unittest discover -s tests -v`：25 项全部通过，包括九作精确语音片段数、五部 FPD 计数/审计、显式 `speaker` 与语音文件复用人物的归属核验、Windows 输出 WAV 的 ACL 继承回归、TE 目录筛选与导出、OOR 兼容适配和合成 FPD 解析测试。
+5. 在只复制公开非忽略文件、无游戏数据、无数据库、无解码器的隔离目录运行同一测试命令：退出码 0；25 项全部执行，依赖真实游戏/数据库的集成项按预期跳过，合成与单元项通过。
 6. GUI 冒烟成功：启动 `VoiceAtlasApp` 后识别 9 个作品复选框，页头显示“9 部作品 · 117,811 条语音”，切到 TE 的 `voice` 类别可正常查询 17,969 条安全单人记录；筛选与导出路径不修改原始游戏文件。
 7. 文档本地 Markdown 链接有效；`git diff --check` 无空白错误。
 
