@@ -89,7 +89,7 @@ PF 的 `first_records` 固定有两个槽位：第一个为日文，第二个在
 
 - 当前验证和支持的部署方式是 **Windows 10/11**。`启动语音检索.cmd` 是 Windows 批处理脚本，查找 `python.exe` / `pythonw.exe`、`py` 启动器、`%LOCALAPPDATA%` 和 `%ProgramFiles%`。
 - `muv_voice` 的解密、VM 解析和映射核心是 Python 标准库代码，GUI 使用 tkinter。核心代码理论上可移植，但本项目目前没有 Linux/macOS 启动脚本，也没有在那些系统上做过 GUI 部署验证，不应把 Linux 写成当前支持环境。
-- 早期研究留下的 **Linux ELF 二进制**在公开历史仓库中位于 `bin/oor-extractor`、`bin/vgmstream-cli`（本地暂存路径为 `tools/bin/`），当前 Windows 首次运行不再调用它们，而使用 `tools/decoders/win64/` 中的 `oor-extractor.exe` 与 `vgmstream-cli.exe`，也可用环境变量 `MUV_VOICE_OOR_EXTRACTOR`、`MUV_VOICE_VGMSTREAM` 指定位置。其中 `oor-extractor.exe` **不随本项目分发**，由使用者按下文“自行获取或编译 `oor-extractor.exe`”从上游获取或编译。因此“历史提取用过 Linux/WSL”不等于“当前工具必须在 Linux 运行”。
+- 早期研究曾使用 Linux ELF 版本的 `oor-extractor` 与 `vgmstream-cli`，这些旧二进制已从当前仓库移除，仅保留在 Git 历史中（本地研究目录 `tools/bin/` 也不提交）。当前 Windows 首次运行使用 `tools/decoders/win64/` 中的 `oor-extractor.exe` 与 `vgmstream-cli.exe`，也可用环境变量 `MUV_VOICE_OOR_EXTRACTOR`、`MUV_VOICE_VGMSTREAM` 指定位置。其中 `oor-extractor.exe` **不随本项目分发**，由使用者按下文“自行获取或编译 `oor-extractor.exe`”从上游获取或编译。因此“历史提取用过 Linux/WSL”不等于“当前工具必须在 Linux 运行”。
 
 ### 目录与数据边界
 
@@ -100,7 +100,7 @@ PF 的 `first_records` 固定有两个槽位：第一个为日文，第二个在
 | `tools/AgeReVerse_rUGP/` | AgeReVerse MIT 解析代码与本地 schema/解析扩展 | 否；当前被 `.gitignore` 排除 |
 | `tools/decoders/` | 本地解码器目录：`vgmstream-cli.exe` 可随便携包附带并保留 `COPYING`；`oor-extractor.exe` 由使用者自行从上游获取或编译，不随本项目分发 | 否；当前被 `.gitignore` 排除 |
 | `tools/cache/` | 首次运行生成的 CRSA 扫描、OOR 清单、偏移表与解码失败记录 | 否 |
-| `tools/bin/` | 历史 Linux 研究二进制 | 否；当前 GUI 不依赖 |
+| `tools/bin/` | 本地历史 Linux 研究二进制（不进入当前仓库） | 否；当前 GUI 不依赖 |
 | `local/games/` | 本地游戏只读输入 | 否 |
 | `local/extracted/wav/` | 本地已解码音频及角色表 | 否 |
 | `local/exports/` | GUI 导出结果 | 否 |
@@ -108,7 +108,7 @@ PF 的 `first_records` 固定有两个槽位：第一个为日文，第二个在
 
 私有数据并不都在 `local/` 一个目录里：解析与解码依赖在 `tools/`，首次运行缓存在 `tools/cache/`，生成的数据库在 `muv_voice/data/`。这些路径都被 `.gitignore` 排除，因此**只克隆公开仓库不能直接得到可运行的完整工具**。便携工具包可附带 `tools/AgeReVerse_rUGP/` 与 `vgmstream`（保留 `COPYING`），但**不包含 `oor-extractor.exe`**；后者由使用者按第 4 步自行准备。任何分发包都不需要也不应该附带缓存、WAV 或数据库。
 
-远端仓库已有的 `scripts/`、`docs/`、`characters/` 等目录保留了前期研究成果。其中部分旧文档仍将 CRsa 视为以桩代码为主，或仍把角色归因描述为社区标注阶段；这些表述已被后续 VM 结构结论取代，只作为研究历史保留。
+早期的实验脚本、社区连续段标注、旧 TOC 角色表和旧版格式笔记已从当前仓库清理，完整内容仍保留在 Git 历史中。当前实现、结论和使用方式以本文件、`muv_voice/` 与 `docs/PUBLICATION_CHECKLIST.md` 为准。
 
 ### 面向 Agent 的部署流程
 

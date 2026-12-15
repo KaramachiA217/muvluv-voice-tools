@@ -4,7 +4,7 @@
 
 当前验证的运行环境是 Windows 10/11。双击项目根目录的 `启动语音检索.cmd` 打开 GUI。启动脚本不写死 Python 安装目录，会依次尝试 `MUV_VOICE_PYTHON`、工具内置的 `runtime\python\python.exe`、Windows `py` 启动器、PATH 和常见安装目录，并检查 Python 3.10+ 与 tkinter。自带运行时必须包含 Tk/Tcl；Python 官方 embeddable 压缩包默认不含 tkinter。
 
-早期研究留下的 Linux 二进制在公开历史仓库中位于 `bin/oor-extractor` 与 `bin/vgmstream-cli`（本地暂存于 `tools/bin/`），当前不再调用。首次运行需要 Windows `vgmstream-cli.exe`（DLL 与 `COPYING` 同目录）和 `oor-extractor.exe`：前者可放入 `tools/decoders/win64/vgmstream/`；后者**不随本项目的公开仓库、Release 或便携工具包分发**，请按根目录 [README_CN.md](../README_CN.md) 或 [README.md](../README.md) 的“自行获取或编译 `oor-extractor.exe`”说明从上游固定提交获取或自行编译，再放入 `tools/decoders/win64/` 或通过 `MUV_VOICE_OOR_EXTRACTOR` 指定。`MUV_VOICE_VGMSTREAM` 同样可指定自定义解码器路径。
+早期研究使用过的 Linux 版 `oor-extractor` / `vgmstream-cli` 已从当前仓库移除，仅保留在 Git 历史中（本地历史目录 `tools/bin/` 不提交）。当前首次运行需要 Windows `vgmstream-cli.exe`（DLL 与 `COPYING` 同目录）和 `oor-extractor.exe`：前者可放入 `tools/decoders/win64/vgmstream/`；后者**不随本项目的公开仓库、Release 或便携工具包分发**，请按根目录 [README_CN.md](../README_CN.md) 或 [README.md](../README.md) 的“自行获取或编译 `oor-extractor.exe`”说明从上游固定提交获取或自行编译，再放入 `tools/decoders/win64/` 或通过 `MUV_VOICE_OOR_EXTRACTOR` 指定。`MUV_VOICE_VGMSTREAM` 同样可指定自定义解码器路径。
 
 ## 首次运行与断点续跑
 

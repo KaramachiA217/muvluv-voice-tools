@@ -89,7 +89,7 @@ The GUI browses a locally generated index by title, category, speaker, safe-sing
 
 - The verified and supported deployment path is **Windows 10/11**. `启动语音检索.cmd` is a Windows batch launcher that searches for `python.exe` / `pythonw.exe`, the `py` launcher, `%LOCALAPPDATA%`, and `%ProgramFiles%`.
 - The decryption, VM parsing, and mapping core uses the Python standard library, and the GUI uses tkinter. The core may be portable, but this project currently has no Linux/macOS launcher and has not validated GUI deployment on those systems. Linux must not be described as the current supported GUI environment.
-- **Historical Linux ELF binaries** from the early audio work remain at `bin/oor-extractor` and `bin/vgmstream-cli` in the upstream public history (staged locally under `tools/bin/`) and are no longer invoked. First-run preparation on Windows uses `oor-extractor.exe` and `vgmstream-cli.exe` from `tools/decoders/win64/` (or paths set through `MUV_VOICE_OOR_EXTRACTOR` and `MUV_VOICE_VGMSTREAM`). `oor-extractor.exe` is **not redistributed by this project**; users obtain or build it themselves from upstream as described in "Obtain or build `oor-extractor.exe` yourself" below. "The historical extraction used Linux/WSL" does not mean "the current tool requires Linux".
+- Early research used Linux ELF builds of `oor-extractor` and `vgmstream-cli`; those legacy binaries have been removed from the current repository and remain only in Git history (the local research directory `tools/bin/` is also not committed). First-run preparation on Windows uses `oor-extractor.exe` and `vgmstream-cli.exe` from `tools/decoders/win64/` (or paths set through `MUV_VOICE_OOR_EXTRACTOR` and `MUV_VOICE_VGMSTREAM`). `oor-extractor.exe` is **not redistributed by this project**; users obtain or build it themselves from upstream as described in "Obtain or build `oor-extractor.exe` yourself" below. "The historical extraction used Linux/WSL" does not mean "the current tool requires Linux".
 
 ### Directory and Data Boundaries
 
@@ -100,7 +100,7 @@ The GUI browses a locally generated index by title, category, speaker, safe-sing
 | `tools/AgeReVerse_rUGP/` | AgeReVerse MIT parser code plus local schema and parser extensions | No; currently ignored |
 | `tools/decoders/` | local decoder directory: `vgmstream-cli.exe` may ship with `COPYING`; `oor-extractor.exe` is obtained or built by the user and is not redistributed by this project | No; currently ignored |
 | `tools/cache/` | generated CRSA scans, OOR manifests, offset maps, and decode-failure records | No |
-| `tools/bin/` | historical Linux research binaries | No; unused by current GUI |
+| `tools/bin/` | local historical Linux research binaries (not part of the current repository) | No; unused by current GUI |
 | `local/games/` | read-only local game inputs | No |
 | `local/extracted/wav/` | decoded local audio and character tables | No |
 | `local/exports/` | GUI exports | No |
@@ -108,7 +108,7 @@ The GUI browses a locally generated index by title, category, speaker, safe-sing
 
 Private data is therefore not confined to `local/`: parser and decoder dependencies live under `tools/`, generated caches under `tools/cache/`, and generated databases under `muv_voice/data/`. All of these are excluded by `.gitignore`, so **a fresh public clone is not a complete runnable workbench**. A portable tool bundle may supply `tools/AgeReVerse_rUGP/` and `vgmstream` (with `COPYING`), but it **must not include `oor-extractor.exe`**; users prepare that file themselves as described in step 4. No distribution package needs or should contain caches, WAV files, or databases.
 
-Earlier research utilities remain under `scripts/`, `docs/`, `characters/`, and related historical paths. Some older notes describe an intermediate phase when CRsa was treated as mostly stubs and voice attribution depended on community labels. Those statements are superseded by the structural VM findings and are retained only as research history.
+Earlier exploratory scripts, community run-label data, legacy TOC character tables, and old format notes have been removed from the current tree; they remain available in Git history. Current implementation, conclusions, and usage are defined by this README, `muv_voice/`, and `docs/PUBLICATION_CHECKLIST.md`.
 
 ### Agent Deployment Procedure
 

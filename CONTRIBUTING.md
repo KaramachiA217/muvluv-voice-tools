@@ -52,4 +52,4 @@ python -m muv_voice.prepare --workers 8
 
 ## 关于历史社区标注
 
-远端仓库前期保留的 `data/muvluv_runs.csv`、`data/attribution_muvluv.*` 以及连续段标注流程属于早期社区人工验证记录，不再是当前四作映射的主要来源。当前映射以脚本中的 `CVmMsg3`、语音 `counter`、尾部 `COptimizedObs` 结构不变量为准；历史标注只能用于交叉核验，不能覆盖结构结果，也不应吸收未经确认的大段猜测标注。
+早期社区人工验证记录（如 `data/muvluv_runs.csv`、`data/attribution_muvluv.*` 及连续段标注流程）已从当前仓库清理，仅保留在 Git 历史中，不再是当前四作映射的来源。当前映射以脚本中的 `CVmMsg3`、语音 `counter`、尾部 `COptimizedObs` 结构不变量为准；历史标注只能用于交叉核验，不能覆盖结构结果，也不应吸收未经确认的大段猜测标注。
