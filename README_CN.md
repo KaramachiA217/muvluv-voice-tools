@@ -87,7 +87,7 @@ PF 的 `first_records` 固定有两个槽位：第一个为日文，第二个在
 
 ### 当前运行环境是 Windows
 
-- 当前验证和支持的部署方式是 **Windows 10/11**。`启动语音检索.cmd` 是 Windows 批处理脚本，查找 `python.exe` / `pythonw.exe`、`py` 启动器、`%LOCALAPPDATA%` 和 `%ProgramFiles%`。
+- 当前验证和支持的部署方式是 **Windows 10/11**。`start_voice_gui.cmd` 是标准 Windows 批处理启动器；`启动语音检索.cmd` 保留为中文名兼容入口，只负责转调标准启动器。启动脚本会查找 `python.exe` / `pythonw.exe`、`py` 启动器、`%LOCALAPPDATA%` 和 `%ProgramFiles%`。
 - `muv_voice` 的解密、VM 解析和映射核心是 Python 标准库代码，GUI 使用 tkinter。核心代码理论上可移植，但本项目目前没有 Linux/macOS 启动脚本，也没有在那些系统上做过 GUI 部署验证，不应把 Linux 写成当前支持环境。
 - 早期研究曾使用 Linux ELF 版本的 `oor-extractor` 与 `vgmstream-cli`，这些旧二进制已从当前仓库移除，仅保留在 Git 历史中（本地研究目录 `tools/bin/` 也不提交）。当前 Windows 首次运行使用 `tools/decoders/win64/` 中的 `oor-extractor.exe` 与 `vgmstream-cli.exe`，也可用环境变量 `MUV_VOICE_OOR_EXTRACTOR`、`MUV_VOICE_VGMSTREAM` 指定位置。其中 `oor-extractor.exe` **不随本项目分发**，由使用者按下文“自行获取或编译 `oor-extractor.exe`”从上游获取或编译。因此“历史提取用过 Linux/WSL”不等于“当前工具必须在 Linux 运行”。
 
@@ -96,7 +96,8 @@ PF 的 `first_records` 固定有两个槽位：第一个为日文，第二个在
 | 路径 | 内容 | 是否进入公开提交 |
 |---|---|---|
 | `muv_voice/`、`tests/`、`docs/` | 首次准备流程、索引核心、GUI、测试、公开说明 | 是 |
-| `启动语音检索.cmd` | Windows GUI 启动器 | 是 |
+| `start_voice_gui.cmd` | 标准 Windows GUI 启动器 | 是 |
+| `启动语音检索.cmd` | 中文名兼容入口，转调 `start_voice_gui.cmd` | 是 |
 | `tools/AgeReVerse_rUGP/` | AgeReVerse MIT 解析代码与本地 schema/解析扩展 | 否；当前被 `.gitignore` 排除 |
 | `tools/decoders/` | 本地解码器目录：`vgmstream-cli.exe` 可随便携包附带并保留 `COPYING`；`oor-extractor.exe` 由使用者自行从上游获取或编译，不随本项目分发 | 否；当前被 `.gitignore` 排除 |
 | `tools/cache/` | 首次运行生成的 CRSA 扫描、OOR 清单、偏移表与解码失败记录 | 否 |
@@ -129,7 +130,7 @@ Set-Location -LiteralPath '<tool-root>'
 
 #### 2. 找到带 tkinter 的 Python 3.10+
 
-`启动语音检索.cmd` 的查找顺序是：
+`start_voice_gui.cmd` 的查找顺序是（`启动语音检索.cmd` 会转调到同一启动器）：
 
 1. 环境变量 `MUV_VOICE_PYTHON`；
 2. `<tool-root>\runtime\python\python.exe`；
@@ -282,10 +283,10 @@ if ($missing.Count) { $missing; throw '工具链或游戏输入不完整' }
 
 #### 7. 启动 GUI 或按需刷新派生文件
 
-桌面环境由用户双击 `启动语音检索.cmd`，或在工具根目录运行。若 `voice_atlas.sqlite` 不存在，GUI 会在后台自动执行同一套首次准备流程并显示进度：
+桌面环境由用户双击 `start_voice_gui.cmd`（或中文名兼容入口 `启动语音检索.cmd`），或在工具根目录运行。若 `voice_atlas.sqlite` 不存在，GUI 会在后台自动执行同一套首次准备流程并显示进度：
 
 ```powershell
-.\启动语音检索.cmd
+.\start_voice_gui.cmd
 ```
 
 需要看控制台错误时可改用：

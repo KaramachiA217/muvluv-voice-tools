@@ -33,7 +33,8 @@
 | `docs/PUBLICATION_CHECKLIST.md` | 本发布检查与数据边界记录 |
 | `muv_voice/__init__.py`、`prepare.py`、`core.py`、`gui.py`、`README.md` | 首次准备、结构映射、SQLite/GUI 源码与包内说明 |
 | `tests/test_mapping.py`、`test_vm_parser.py`、`test_prepare.py` | 回归测试；缺游戏、数据库或解析器依赖时按测试条件跳过集成项 |
-| `启动语音检索.cmd` | Windows GUI 本地启动器 |
+| `start_voice_gui.cmd` | 标准 Windows GUI 本地启动器 |
+| `启动语音检索.cmd` | 中文名兼容入口，转调 `start_voice_gui.cmd` |
 | `.gitignore` | 排除 `local/`、`tools/`、`bin/`、`muv_voice/data/`、音频、缓存、数据库和 TSV |
 
 `local/`、`tools/`、`muv_voice/data/` 及生成缓存均不得进入公开仓库。
@@ -50,4 +51,4 @@
 
 - 尚未制作面向普通用户的公开便携压缩包/Release；`tools/AgeReVerse_rUGP/` 与 `vgmstream` 的 Release 打包与最小文件集合仍需维护者决定。
 - `oor-extractor.exe` 按既定策略不随仓库、Release 或便携包分发；使用者按 README 从上游固定提交获取或自行编译。
-- `启动语音检索.cmd` 的查找逻辑已核对，GUI 已通过 Python/Tk 冒烟；桌面环境下的最终双击验收可由维护者在本地完成。
+- `start_voice_gui.cmd` 的查找逻辑已核对；`启动语音检索.cmd` 仅转发到标准启动器。GUI 已通过 Python/Tk 冒烟；桌面环境下的最终双击验收可由维护者在本地完成。

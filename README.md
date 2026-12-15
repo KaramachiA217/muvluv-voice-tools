@@ -87,7 +87,7 @@ The GUI browses a locally generated index by title, category, speaker, safe-sing
 
 ### Current Runtime Is Windows
 
-- The verified and supported deployment path is **Windows 10/11**. `启动语音检索.cmd` is a Windows batch launcher that searches for `python.exe` / `pythonw.exe`, the `py` launcher, `%LOCALAPPDATA%`, and `%ProgramFiles%`.
+- The verified and supported deployment path is **Windows 10/11**. `start_voice_gui.cmd` is the canonical Windows batch launcher; `启动语音检索.cmd` is kept as a Chinese-name compatibility wrapper that forwards to it. The launcher searches for `python.exe` / `pythonw.exe`, the `py` launcher, `%LOCALAPPDATA%`, and `%ProgramFiles%`.
 - The decryption, VM parsing, and mapping core uses the Python standard library, and the GUI uses tkinter. The core may be portable, but this project currently has no Linux/macOS launcher and has not validated GUI deployment on those systems. Linux must not be described as the current supported GUI environment.
 - Early research used Linux ELF builds of `oor-extractor` and `vgmstream-cli`; those legacy binaries have been removed from the current repository and remain only in Git history (the local research directory `tools/bin/` is also not committed). First-run preparation on Windows uses `oor-extractor.exe` and `vgmstream-cli.exe` from `tools/decoders/win64/` (or paths set through `MUV_VOICE_OOR_EXTRACTOR` and `MUV_VOICE_VGMSTREAM`). `oor-extractor.exe` is **not redistributed by this project**; users obtain or build it themselves from upstream as described in "Obtain or build `oor-extractor.exe` yourself" below. "The historical extraction used Linux/WSL" does not mean "the current tool requires Linux".
 
@@ -96,7 +96,8 @@ The GUI browses a locally generated index by title, category, speaker, safe-sing
 | Path | Contents | Included in public Git |
 |---|---|---|
 | `muv_voice/`, `tests/`, `docs/` | first-run preparation, index core, GUI, tests, public notes | Yes |
-| `启动语音检索.cmd` | Windows GUI launcher | Yes |
+| `start_voice_gui.cmd` | Canonical Windows GUI launcher | Yes |
+| `启动语音检索.cmd` | Chinese-name compatibility wrapper that calls `start_voice_gui.cmd` | Yes |
 | `tools/AgeReVerse_rUGP/` | AgeReVerse MIT parser code plus local schema and parser extensions | No; currently ignored |
 | `tools/decoders/` | local decoder directory: `vgmstream-cli.exe` may ship with `COPYING`; `oor-extractor.exe` is obtained or built by the user and is not redistributed by this project | No; currently ignored |
 | `tools/cache/` | generated CRSA scans, OOR manifests, offset maps, and decode-failure records | No |
@@ -129,7 +130,7 @@ The tool directory can be anywhere. It does not need to be copied into a game in
 
 #### 2. Locate Python 3.10+ with tkinter
 
-`启动语音检索.cmd` searches in this order:
+`start_voice_gui.cmd` searches in this order (`启动语音检索.cmd` forwards to the same launcher):
 
 1. `MUV_VOICE_PYTHON`;
 2. `<tool-root>\runtime\python\python.exe`;
@@ -282,10 +283,10 @@ Integration tests skip automatically when real game files, parser dependencies, 
 
 #### 7. Launch the GUI or refresh derived files
 
-On a desktop session, the user can double-click `启动语音检索.cmd`, or run from the tool root. If `voice_atlas.sqlite` is absent, the GUI runs the same first-run preparation in the background and displays progress:
+On a desktop session, the user can double-click `start_voice_gui.cmd` (or the Chinese-name wrapper `启动语音检索.cmd`), or run from the tool root. If `voice_atlas.sqlite` is absent, the GUI runs the same first-run preparation in the background and displays progress:
 
 ```powershell
-.\启动语音检索.cmd
+.\start_voice_gui.cmd
 ```
 
 For visible console errors, use:
