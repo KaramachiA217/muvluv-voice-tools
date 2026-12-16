@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import unicodedata
 import xml.etree.ElementTree as ET
+import zlib
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -18,7 +19,10 @@ from typing import Any, Callable, Sequence
 
 SEED = b"11f32b0d98cfe8395fe4deeb75fff578"
 KEY_SIGNATURE = bytes.fromhex("c745bf01234567c745c389abcdef")
-KEY_TABLE_REFERENCE = re.compile(rb"\x30\x84\x3b(.{4})", re.S)
+KEY_TABLE_REFERENCE = re.compile(
+    rb"(?:\x30\x84\x3b|\x42\x30\x84\x2b)(.{4})",
+    re.S,
+)
 KEY_LENGTH = 65536
 XOR_BLOCK_SIZE = KEY_LENGTH * 16
 TE_VALUES_RVA = 0x29A090
@@ -27,7 +31,8 @@ TE_SALT_RVA = 0x2B4F10
 TE_SALT_SIZE = 0x4000
 U32_MASK = 0xFFFFFFFF
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-FPD_GROUP_NAMES = {"ガヤ", "群衆", "民衆", "人々"}
+FPD_GROUP_NAMES = {"ガヤ", "群衆", "民衆", "人々", "合成", "声援"}
+FPD_AUXILIARY_SCENE_SUFFIXES = ("_dim_dummy", "_dim", "（原作退避）")
 PLACEHOLDER_SPEAKER_CHARS = frozenset("―-ー_?？!！.…・ 　()（）[]【】「」『』\"'")
 
 
@@ -146,6 +151,7 @@ class FpdEntry:
     offset: int
     size: int
     flags: int
+    uncompressed_size: int = 0
 
 
 @dataclass(frozen=True)
@@ -154,19 +160,40 @@ class FpdPack:
     data_start: int
     entries: tuple[FpdEntry, ...]
     key: bytes
+    version: int = 1
 
 
 def load_fpd_key(executable_path: Path) -> bytes:
     executable = executable_path.read_bytes()
-    position = executable.find(KEY_SIGNATURE)
-    if position < 0:
+    search_from = 0
+    found_signature = False
+    found_reference = False
+    image: PeImage | None = None
+    while True:
+        position = executable.find(KEY_SIGNATURE, search_from)
+        if position < 0:
+            break
+        found_signature = True
+        match = KEY_TABLE_REFERENCE.search(
+            executable[position : position + 0x300]
+        )
+        if match is not None:
+            found_reference = True
+            table_rva = struct.unpack("<I", match.group(1))[0]
+            if image is None:
+                image = PeImage(executable)
+            try:
+                static_table = image.read_rva(table_rva, KEY_LENGTH)
+            except ValueError:
+                static_table = None
+            if static_table is not None:
+                return bytes(a ^ b for a, b in zip(static_table, MD5_STREAM))
+        search_from = position + 1
+    if not found_signature:
         raise ValueError(f"FPD key-generator signature not found in {executable_path}")
-    match = KEY_TABLE_REFERENCE.search(executable[position : position + 0x300])
-    if match is None:
+    if not found_reference:
         raise ValueError(f"FPD key-table reference not found in {executable_path}")
-    table_rva = struct.unpack("<I", match.group(1))[0]
-    static_table = PeImage(executable).read_rva(table_rva, KEY_LENGTH)
-    return bytes(a ^ b for a, b in zip(static_table, MD5_STREAM))
+    raise ValueError(f"FPD key table is not mapped in {executable_path}")
 
 
 def _safe_entry_name(raw_name: str) -> str:
@@ -183,7 +210,7 @@ def parse_fpd_pack(pack_path: Path, key: bytes) -> FpdPack:
         if len(header) != 0x38 or header[:4] != b"FPD\0":
             raise ValueError(f"bad FPD header in {pack_path}")
         version, count, data_start = struct.unpack_from(">IQQ", header, 4)
-        if version != 1:
+        if version not in (1, 2):
             raise ValueError(f"unsupported FPD version {version}")
         if count <= 0 or data_start < 0x38 or data_start > pack_size:
             raise ValueError("invalid FPD directory bounds")
@@ -191,22 +218,43 @@ def parse_fpd_pack(pack_path: Path, key: bytes) -> FpdPack:
     index = PeriodicXor(key).apply(encrypted_index)
     if count * 32 > len(index):
         raise ValueError("FPD entry count exceeds its index area")
+    names_blob: bytes | None = None
+    if version == 2:
+        try:
+            names_blob = zlib.decompress(index[count * 32 :])
+        except zlib.error as error:
+            raise ValueError("invalid FPD v2 compressed name table") from error
+        if not names_blob:
+            raise ValueError("empty FPD v2 name table")
     entries: list[FpdEntry] = []
     seen: set[str] = set()
     for entry_index in range(count):
-        name_offset, data_offset, size, flags = struct.unpack_from(
+        name_field, data_offset, size, flags_or_size = struct.unpack_from(
             ">QQQQ", index, entry_index * 32
         )
-        relative_name = name_offset - 0x38
-        if relative_name < 0 or relative_name >= len(index):
-            raise ValueError(f"invalid FPD name offset {name_offset:#x}")
-        end = index.find(
-            b"\0", relative_name, min(len(index), relative_name + 1024)
+        if version == 1:
+            flags = flags_or_size
+            uncompressed_size = 0
+            name_source = index
+            relative_name = name_field - 0x38
+        else:
+            if names_blob is None:
+                raise AssertionError("FPD v2 names were not initialized")
+            flags = 0
+            uncompressed_size = flags_or_size
+            name_source = names_blob
+            relative_name = name_field
+        if relative_name < 0 or relative_name >= len(name_source):
+            raise ValueError(f"invalid FPD name offset {name_field:#x}")
+        end = name_source.find(
+            b"\0",
+            relative_name,
+            min(len(name_source), relative_name + 4096),
         )
         if end < 0:
-            raise ValueError(f"unterminated FPD entry name at {name_offset:#x}")
+            raise ValueError(f"unterminated FPD entry name at {name_field:#x}")
         try:
-            raw_name = index[relative_name:end].decode("utf-8")
+            raw_name = name_source[relative_name:end].decode("utf-8")
         except UnicodeDecodeError as error:
             raise ValueError("invalid UTF-8 FPD entry name") from error
         name = _safe_entry_name(raw_name)
@@ -217,8 +265,17 @@ def parse_fpd_pack(pack_path: Path, key: bytes) -> FpdPack:
             raise ValueError(f"unsupported FPD entry flags {flags:#x} for {name}")
         if data_start + data_offset + size > pack_size:
             raise ValueError(f"FPD entry extends past the archive: {name}")
-        entries.append(FpdEntry(entry_index, name, data_offset, size, flags))
-    return FpdPack(pack_path, data_start, tuple(entries), key)
+        entries.append(
+            FpdEntry(
+                entry_index,
+                name,
+                data_offset,
+                size,
+                flags,
+                uncompressed_size,
+            )
+        )
+    return FpdPack(pack_path, data_start, tuple(entries), key, version)
 
 
 def load_pack(profile: Any) -> FpdPack:
@@ -236,7 +293,18 @@ def read_entry(
     encrypted = stream.read(entry.size)
     if len(encrypted) != entry.size:
         raise ValueError(f"short FPD read for {entry.name}")
-    return (xor or PeriodicXor(pack.key)).apply(encrypted)
+    plain = (xor or PeriodicXor(pack.key)).apply(encrypted)
+    if entry.uncompressed_size:
+        try:
+            plain = zlib.decompress(plain)
+        except zlib.error as error:
+            raise ValueError(f"invalid zlib payload for {entry.name}") from error
+        if len(plain) != entry.uncompressed_size:
+            raise ValueError(
+                f"unexpected uncompressed size for {entry.name}: "
+                f"{len(plain)} != {entry.uncompressed_size}"
+            )
+    return plain
 
 
 def normalize_ogg(data: bytes) -> bytes:
@@ -267,10 +335,17 @@ def normalize_ogg(data: bytes) -> bytes:
 
 
 class TeFcdCipher:
-    def __init__(self, dll_path: Path) -> None:
+    def __init__(
+        self,
+        dll_path: Path,
+        values_rva: int = TE_VALUES_RVA,
+        salt_rva: int = TE_SALT_RVA,
+    ) -> None:
         image = PeImage(dll_path.read_bytes())
-        self.values = struct.unpack(">1042I", image.read_rva(TE_VALUES_RVA, TE_VALUES_SIZE))
-        self.salt = image.read_rva(TE_SALT_RVA, TE_SALT_SIZE)
+        self.values = struct.unpack(
+            ">1042I", image.read_rva(values_rva, TE_VALUES_SIZE)
+        )
+        self.salt = image.read_rva(salt_rva, TE_SALT_SIZE)
 
     def decrypt(self, fcd: bytes) -> bytes:
         if fcd[:4] != b"FCD\0":
@@ -380,13 +455,23 @@ def audio_entries(entries: Sequence[FpdEntry]) -> list[FpdEntry]:
     ]
 
 
-def scene_entries(entries: Sequence[FpdEntry]) -> list[FpdEntry]:
+def scene_entries(
+    entries: Sequence[FpdEntry],
+    *,
+    active_story_only: bool = False,
+) -> list[FpdEntry]:
     selected = []
     for entry in entries:
         if not entry.name.lower().endswith(".xml"):
             continue
         parts = PurePosixPath(entry.name).parts
         if "scr" in parts and "localized" not in parts:
+            if active_story_only:
+                stem = PurePosixPath(entry.name).stem
+                if stem == "__system__" or stem.endswith(
+                    FPD_AUXILIARY_SCENE_SUFFIXES
+                ):
+                    continue
             selected.append(entry)
     return sorted(selected, key=lambda entry: _natural_key(entry.name))
 
@@ -437,6 +522,8 @@ def _init_decode_worker(
     dll_path: str,
     vgmstream_path: str,
     scratch_dir: str,
+    values_rva: int = TE_VALUES_RVA,
+    salt_rva: int = TE_SALT_RVA,
 ) -> None:
     global _WORKER_STATE
     _WORKER_STATE = _WorkerState(
@@ -445,7 +532,11 @@ def _init_decode_worker(
         data_start=data_start,
         vgmstream=vgmstream_path,
         scratch_dir=Path(scratch_dir),
-        te_cipher=TeFcdCipher(Path(dll_path)) if dll_path else None,
+        te_cipher=(
+            TeFcdCipher(Path(dll_path), values_rva, salt_rva)
+            if dll_path
+            else None
+        ),
     )
 
 
@@ -546,6 +637,8 @@ def decode_audio_entries(
         str(profile.codec_dll_file) if profile.codec_dll_file else "",
         str(vgmstream_path),
         str(scratch),
+        int(getattr(profile, "fcd_values_rva", 0) or TE_VALUES_RVA),
+        int(getattr(profile, "fcd_salt_rva", 0) or TE_SALT_RVA),
     )
     errors: dict[int, str] = {}
     completed_count = 0
@@ -606,7 +699,7 @@ def voice_character_key(voice_id: str) -> str:
         return prefix
     if len(parts) < 2:
         return ""
-    name = parts[1].strip()
+    name = unicodedata.normalize("NFKC", parts[1]).strip()
     return name if name and not name.isdigit() else ""
 
 
@@ -634,7 +727,7 @@ def is_group_speaker(
         or bool(label)
         and (
             label in FPD_GROUP_NAMES
-            or label.endswith("メンバー")
+            or label.endswith(("メンバー", "中隊", "分隊"))
             or is_group_label(label)
         )
     )
@@ -655,7 +748,65 @@ def _optional_int(value: str | None) -> int | None:
         return None
 
 
-def _parse_scene(raw_xml: bytes, scene_order: int) -> tuple[str, list[dict[str, Any]], list[dict[str, Any]]]:
+def _parse_message_slots(attrs: Any) -> list[dict[str, Any]]:
+    slots: list[tuple[str, str, str, str]] = []
+    for suffix in ("", "1", "2", "3"):
+        speaker = attrs.get(f"speaker{suffix}", "")
+        text = attrs.get(f"text{suffix}", "")
+        voice = attrs.get(f"voice{suffix}", "").strip()
+        if speaker or text or voice:
+            slots.append((suffix, speaker, text, voice))
+    if not slots:
+        return []
+
+    voiced = [slot for slot in slots if slot[3]]
+    if len(slots) > 1 and len(voiced) == 1 and voiced[0][0] == "":
+        labels: list[str] = []
+        for _suffix, speaker, _text, _voice in slots:
+            label = normalize_speaker_label(speaker)
+            if label and label != "声":
+                labels.append(label)
+        raw_parts = [text.strip() for _suffix, _speaker, text, _voice in slots if text.strip()]
+        clean_parts = [
+            cleaned
+            for _suffix, _speaker, text, _voice in slots
+            if (cleaned := clean_text(text))
+        ]
+        return [
+            {
+                "speaker": "・".join(dict.fromkeys(labels)),
+                "voice_id": voiced[0][3],
+                "text_raw": " / ".join(raw_parts),
+                "text_clean": " / ".join(clean_parts),
+                "force_group": True,
+            }
+        ]
+
+    messages: list[dict[str, Any]] = []
+    for _suffix, speaker, text, voice in slots:
+        if not text and not voice:
+            continue
+        label = normalize_speaker_label(speaker)
+        if label == "声":
+            speaker = ""
+        messages.append(
+            {
+                "speaker": speaker,
+                "voice_id": voice,
+                "text_raw": text,
+                "text_clean": clean_text(text),
+                "force_group": False,
+            }
+        )
+    return messages
+
+
+def _parse_scene(
+    raw_xml: bytes,
+    scene_order: int,
+    *,
+    multi_slot: bool = False,
+) -> tuple[str, list[dict[str, Any]], list[dict[str, Any]]]:
     root = ET.fromstring(raw_xml)
     scene_label = root.attrib.get("label") or ""
     messages: list[dict[str, Any]] = []
@@ -665,19 +816,33 @@ def _parse_scene(raw_xml: bytes, scene_order: int) -> tuple[str, list[dict[str, 
         attrs = element.attrib
         tag = element.tag
         if tag in ("message", "message_sync"):
-            messages.append(
-                {
-                    "scene_order": scene_order,
-                    "scene_label": scene_label,
-                    "line_no": _optional_int(attrs.get("__line__")),
-                    "element_order": element_order,
-                    "speaker": attrs.get("speaker", ""),
-                    "voice_id": attrs.get("voice", ""),
-                    "text_raw": attrs.get("text", ""),
-                    "text_clean": clean_text(attrs.get("text", "")),
-                }
-            )
-            element_order += 1
+            line_no = _optional_int(attrs.get("__line__"))
+            if multi_slot:
+                for parsed in _parse_message_slots(attrs):
+                    messages.append(
+                        {
+                            "scene_order": scene_order,
+                            "scene_label": scene_label,
+                            "line_no": line_no,
+                            "element_order": element_order,
+                            **parsed,
+                        }
+                    )
+                    element_order += 1
+            else:
+                messages.append(
+                    {
+                        "scene_order": scene_order,
+                        "scene_label": scene_label,
+                        "line_no": line_no,
+                        "element_order": element_order,
+                        "speaker": attrs.get("speaker", ""),
+                        "voice_id": attrs.get("voice", ""),
+                        "text_raw": attrs.get("text", ""),
+                        "text_clean": clean_text(attrs.get("text", "")),
+                    }
+                )
+                element_order += 1
         elif tag.startswith(("bgm_", "se_", "stop_all_")):
             events.append(
                 {
@@ -784,7 +949,13 @@ def populate_database(
         audio_rows,
     )
 
-    scenes = scene_entries(pack.entries)
+    active_story_only = bool(
+        getattr(profile, "fpd_active_story_only", False)
+    )
+    scenes = scene_entries(
+        pack.entries,
+        active_story_only=active_story_only,
+    )
     _progress(
         f"[{profile.short_title}] indexing {len(scenes):,} FPD scenes "
         f"and {len(audio_records):,} audio assets",
@@ -803,7 +974,9 @@ def populate_database(
             try:
                 raw_xml = read_entry(pack, stream, entry, xor)
                 scene_label, scene_messages, scene_events = _parse_scene(
-                    raw_xml, scene_order
+                    raw_xml,
+                    scene_order,
+                    multi_slot=pack.version >= 2,
                 )
             except Exception as error:
                 scripts_error += 1
@@ -965,7 +1138,11 @@ def populate_database(
             stats["voice_invariant"] = False
             aggregate["unresolved_voice_assets"] += 1
             continue
-        group_clip = is_group_speaker(primary, canonical, is_group_label)
+        group_clip = bool(message.get("force_group")) or is_group_speaker(
+            primary,
+            canonical,
+            is_group_label,
+        )
         if source == "untagged":
             category = "voice_untagged"
             attribution = "untagged"
@@ -1015,6 +1192,39 @@ def populate_database(
         )
         stats["voice_clip_count"] += 1
         aggregate["voice_clips"] += 1
+
+    shared_safe_clips = conn.execute(
+        """
+        SELECT vc.clip_id
+        FROM voice_clips vc
+        JOIN clip_characters cc ON cc.clip_id = vc.clip_id
+        WHERE vc.game_id = ? AND vc.safe_single = 1
+          AND vc.asset_id IN (
+              SELECT vc2.asset_id
+              FROM voice_clips vc2
+              JOIN clip_characters cc2 ON cc2.clip_id = vc2.clip_id
+              WHERE vc2.game_id = ? AND vc2.safe_single = 1
+              GROUP BY vc2.asset_id
+              HAVING COUNT(DISTINCT cc2.canonical_speaker) > 1
+          )
+        """,
+        (profile.game_id, profile.game_id),
+    ).fetchall()
+    if shared_safe_clips:
+        conn.executemany(
+            """
+            UPDATE voice_clips
+            SET attribution = 'shared_conflict',
+                category = 'voice_group',
+                safe_single = 0
+            WHERE clip_id = ?
+            """,
+            [(row["clip_id"],) for row in shared_safe_clips],
+        )
+        warnings.append(
+            f"{profile.short_title}: downgraded {len(shared_safe_clips)} "
+            "clips reused across explicit speakers"
+        )
 
     for event in events:
         scene_order = event["scene_order"]

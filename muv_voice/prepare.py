@@ -33,6 +33,11 @@ STEAM_FOLDER_NAMES = {
         "Muv-Luv Alternative Total Eclipse",
         "MuvLuv Alternative Total Eclipse",
     ),
+    "tm": (
+        "The Imperial Capital Burns",
+        "Muv-Luv Alternative The Imperial Capital Burns",
+        "MuvLuv Alternative The Imperial Capital Burns",
+    ),
     "tda00": ("Muv-Luv UNLIMITED TDA00", "MuvLuv UNLIMITED TDA00"),
     "tda01": ("Muv-Luv UNLIMITED TDA01", "MuvLuv UNLIMITED TDA01"),
     "tda02": ("Muv-Luv UNLIMITED TDA02", "MuvLuv UNLIMITED TDA02"),
@@ -827,7 +832,14 @@ def _prepare_fpd_profile(
     del refresh
     pack = fpd.load_pack(profile)
     audio = fpd.audio_entries(pack.entries)
-    script_count = len(fpd.scene_entries(pack.entries))
+    script_count = len(
+        fpd.scene_entries(
+            pack.entries,
+            active_story_only=bool(
+                getattr(profile, "fpd_active_story_only", False)
+            ),
+        )
+    )
     profile.wav_root.mkdir(parents=True, exist_ok=True)
     missing = [
         entry
@@ -1040,7 +1052,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--games",
         default="all",
-        help="Comma-separated profiles: ml,mla,pf,pm,te,tda00,tda01,tda02,tda03 (default: all).",
+        help=(
+            "Comma-separated profiles: "
+            f"{','.join(core.PROFILES)} (default: all)."
+        ),
     )
     parser.add_argument(
         "--workers",

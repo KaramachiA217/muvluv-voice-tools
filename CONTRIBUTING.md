@@ -52,4 +52,4 @@ python -m muv_voice.prepare --workers 8
 
 ## 关于历史社区标注
 
-早期社区人工验证记录（如 `data/muvluv_runs.csv`、`data/attribution_muvluv.*` 及连续段标注流程）已从当前仓库清理，仅保留在 Git 历史中，不再是当前九作映射的来源。rUGP 四作以脚本中的 `CVmMsg3`、语音 `counter`、尾部 `COptimizedObs` 结构不变量为准；FPD 五作以可执行文件密钥表、FPD/FCD 容器和场景 XML 的 `voice` / `id` 直接引用为准。历史标注只能用于交叉核验，不能覆盖结构结果，也不应吸收未经确认的大段猜测标注。
+早期社区人工验证记录（如 `data/muvluv_runs.csv`、`data/attribution_muvluv.*` 及连续段标注流程）已从当前仓库清理，仅保留在 Git 历史中，不再是当前十作映射的来源。rUGP 四作以脚本中的 `CVmMsg3`、语音 `counter`、尾部 `COptimizedObs` 结构不变量为准；FPD 六作以可执行文件密钥表、FPD/FCD 容器和场景 XML 的 `voice` / `id` 直接引用为准。历史标注只能用于交叉核验，不能覆盖结构结果，也不应吸收未经确认的大段猜测标注。

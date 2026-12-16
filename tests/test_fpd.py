@@ -9,6 +9,7 @@ import tempfile
 import types
 import unittest
 import uuid
+import zlib
 from unittest import mock
 
 
@@ -46,7 +47,7 @@ def _acl_has_inherited_entries(path: Path) -> bool:
     return "(I)" in result.stdout
 
 
-def _build_pe_with_key_table(key: bytes) -> bytes:
+def _build_pe_with_key_table(key: bytes, *, v2: bool = False) -> bytes:
     header = bytearray(0x200)
     header[:2] = b"MZ"
     struct.pack_into("<I", header, 0x3C, 0x80)
@@ -62,8 +63,16 @@ def _build_pe_with_key_table(key: bytes) -> bytes:
     section = bytearray(0x10400)
     section[: len(fpd.KEY_SIGNATURE)] = fpd.KEY_SIGNATURE
     reference_offset = 0x40
-    section[reference_offset : reference_offset + 3] = b"\x30\x84\x3b"
-    struct.pack_into("<I", section, reference_offset + 3, 0x1000 + 0x100)
+    reference_prefix = b"\x42\x30\x84\x2b" if v2 else b"\x30\x84\x3b"
+    section[
+        reference_offset : reference_offset + len(reference_prefix)
+    ] = reference_prefix
+    struct.pack_into(
+        "<I",
+        section,
+        reference_offset + len(reference_prefix),
+        0x1000 + 0x100,
+    )
     static_table = bytes(a ^ b for a, b in zip(key, fpd.MD5_STREAM))
     section[0x100 : 0x100 + len(static_table)] = static_table
 
@@ -107,11 +116,51 @@ def _write_synthetic_pack(
     return pack_path
 
 
+def _write_synthetic_v2_pack(
+    root: Path,
+    key: bytes,
+    files: list[tuple[str, bytes, bool]],
+) -> Path:
+    name_blob = bytearray()
+    records = bytearray()
+    payload_parts: list[bytes] = []
+    running_data = 0
+    for name, data, compressed in files:
+        stored = zlib.compress(data) if compressed else data
+        records += struct.pack(
+            ">QQQQ",
+            len(name_blob),
+            running_data,
+            len(stored),
+            len(data) if compressed else 0,
+        )
+        name_blob += name.encode("utf-8") + b"\0"
+        payload_parts.append(stored)
+        running_data += len(stored)
+    index_plain = bytes(records) + zlib.compress(bytes(name_blob))
+    data_start = 0x38 + len(index_plain)
+    header = bytearray(0x38)
+    header[:4] = b"FPD\0"
+    struct.pack_into(">IQQ", header, 4, 2, len(files), data_start)
+    xor = fpd.PeriodicXor(key)
+    pack_path = root / "pack_v2.bin"
+    pack_path.write_bytes(
+        bytes(header)
+        + xor.apply(index_plain)
+        + b"".join(xor.apply(part) for part in payload_parts)
+    )
+    return pack_path
+
+
 class FpdFormatTests(unittest.TestCase):
     def test_voice_identity_and_text_normalization(self):
         self.assertEqual(fpd.voice_character_key("127_ナレーター_00_N0001"), "ナレーター")
         self.assertEqual(fpd.voice_character_key("010_WF4女_00_B0001"), "WF4女")
         self.assertEqual(fpd.voice_character_key("悠陽_DA_P0001"), "悠陽")
+        self.assertEqual(
+            fpd.voice_character_key("210_女学生２_TM_0001"),
+            "女学生2",
+        )
         self.assertEqual(fpd.clean_text("一つ\\w二つ\\n三つ\\p"), "一つ二つ 三つ")
         self.assertEqual(fpd.normalize_speaker_label("ＮＯＲＡＤ職員"), "NORAD職員")
         self.assertEqual(fpd.normalize_speaker_label("――"), "")
@@ -140,6 +189,263 @@ class FpdFormatTests(unittest.TestCase):
         self.assertEqual(fpd.normalize_ogg(page + b"\x0a"), page)
         with self.assertRaises(ValueError):
             fpd.normalize_ogg(page + b"junk")
+
+    def test_fpd_v2_key_pack_and_compressed_entry(self):
+        key = bytes(range(256)) * 256
+        xml = b'<node label="test"/>'
+        fcd = b"FCD\0" + struct.pack(">HHI", 2, 0, 12) + b"payload"
+        with tempfile.TemporaryDirectory(prefix="_fpd_v2_test_", dir=ROOT) as tmp:
+            root = Path(tmp)
+            executable = root / "game.exe"
+            executable.write_bytes(_build_pe_with_key_table(key, v2=True))
+            pack_path = _write_synthetic_v2_pack(
+                root,
+                key,
+                [
+                    ("root/assets/data/scr/001.xml", xml, True),
+                    ("root/assets/data/voice/100_Hero_T0001.fcd", fcd, False),
+                ],
+            )
+            self.assertEqual(fpd.load_fpd_key(executable), key)
+            pack = fpd.parse_fpd_pack(pack_path, key)
+            self.assertEqual(pack.version, 2)
+            self.assertEqual(len(pack.entries), 2)
+            self.assertEqual(pack.entries[0].name, "root/assets/data/scr/001.xml")
+            self.assertEqual(pack.entries[0].uncompressed_size, len(xml))
+            self.assertEqual(pack.entries[1].uncompressed_size, 0)
+            with pack_path.open("rb") as stream:
+                self.assertEqual(
+                    fpd.read_entry(pack, stream, pack.entries[0]),
+                    xml,
+                )
+                self.assertEqual(
+                    fpd.read_entry(pack, stream, pack.entries[1]),
+                    fcd,
+                )
+
+    def test_fpd_v2_active_story_and_multi_slot_mapping(self):
+        key = bytes(range(256)) * 256
+        story = (
+            '<node label="Story">'
+            '<message speaker="Hero" text="One\\w" voice="100_Hero_T01" '
+            'speaker1="Ally" text1="Two\\p" voice1="101_Ally_A01"/>'
+            '<message speaker="Hero" text="Both A" voice="400_Group_G01" '
+            'speaker1="Ally" text1="Both B\\p"/>'
+            '<message speaker="声" voice="100_Hero_T02"/>'
+            '<message nowait="true"/>'
+            '<bgm_play id="100_BGM"/>'
+            '<se_play id="100_SE"/>'
+            "</node>"
+        ).encode("utf-8")
+        files = [
+            ("root/assets/data_spec/adv/game/scr/001_story.xml", story, True),
+            (
+                "root/assets/data_spec/adv/game/scr/001_story_dim.xml",
+                b'<node label="Dim"/>',
+                True,
+            ),
+            (
+                "root/assets/data_spec/adv/game/scr/001_story（原作退避）.xml",
+                b'<node label="Backup"/>',
+                True,
+            ),
+            (
+                "root/assets/data_spec/adv/game/scr/__system__.xml",
+                b'<node label="System"><message text="System"/></node>',
+                True,
+            ),
+            (
+                "root/assets/data_spec/adv/game/scr/localized/001_story.xml",
+                b'<node label="Localized"><message text="$game_t1"/></node>',
+                True,
+            ),
+            (
+                "root/assets/data_spec/adv/game/voice/100_Hero_T01.fcd",
+                b"voice1",
+                False,
+            ),
+            (
+                "root/assets/data_spec/adv/game/voice/101_Ally_A01.fcd",
+                b"voice2",
+                False,
+            ),
+            (
+                "root/assets/data_spec/adv/game/voice/400_Group_G01.fcd",
+                b"voice3",
+                False,
+            ),
+            (
+                "root/assets/data_spec/adv/game/voice/100_Hero_T02.fcd",
+                b"voice4",
+                False,
+            ),
+            (
+                "root/assets/data_spec/adv/game/bgm/100_BGM.fcd",
+                b"bgm",
+                False,
+            ),
+            (
+                "root/assets/data_spec/adv/game/se/100_SE.fcd",
+                b"sfx",
+                False,
+            ),
+        ]
+        with tempfile.TemporaryDirectory(prefix="_fpd_v2_scene_test_", dir=ROOT) as tmp:
+            root = Path(tmp)
+            executable = root / "game.exe"
+            executable.write_bytes(_build_pe_with_key_table(key, v2=True))
+            pack_path = _write_synthetic_v2_pack(root, key, files)
+            pack = fpd.parse_fpd_pack(pack_path, key)
+            self.assertEqual(
+                len(fpd.scene_entries(pack.entries, active_story_only=True)),
+                1,
+            )
+            self.assertEqual(len(fpd.scene_entries(pack.entries)), 4)
+            wav_root = root / "wav"
+            wav_root.mkdir()
+            for entry in fpd.audio_entries(pack.entries):
+                (wav_root / fpd.wav_name(types.SimpleNamespace(wav_prefix="t_"), entry)).write_bytes(
+                    _wav_bytes()
+                )
+            profile = types.SimpleNamespace(
+                game_id="t",
+                title="Test FPD v2",
+                short_title="T2",
+                schema_name="fpd",
+                languages=("ja",),
+                volume_paths=("pack_v2.bin",),
+                volume_labels=("T2-pack",),
+                volumes=(pack_path,),
+                wav_dir="wav",
+                wav_prefix="t_",
+                wav_root=wav_root,
+                executable_file=executable,
+                codec_dll_file=None,
+                fpd_active_story_only=True,
+            )
+            conn = sqlite3.connect(":memory:")
+            conn.row_factory = sqlite3.Row
+            core._create_schema(conn)
+            conn.execute(
+                "INSERT INTO games VALUES (?,?,?,?,?,?)",
+                ("t", "Test FPD v2", "T2", "fpd", '["ja"]', 1),
+            )
+            result = fpd.populate_database(
+                conn,
+                profile,
+                read_wav_info=core._read_wav_info,
+                is_group_label=core._is_group_label,
+            )
+            stats = result["stats"]
+            self.assertEqual(stats["scripts_ok"], 1)
+            self.assertEqual(stats["dialogues"], 4)
+            self.assertEqual(stats["voice_clips"], 4)
+            self.assertEqual(stats["sound_events"], 2)
+            self.assertEqual(stats["assets_total"], 6)
+            self.assertEqual(stats["unresolved_voice_assets"], 0)
+            self.assertEqual(stats["unresolved_command_assets"], 0)
+            combined = conn.execute(
+                """
+                SELECT d.text_ja, d.speaker_primary, vc.canonical_speaker,
+                       vc.category, vc.safe_single
+                FROM voice_clips vc
+                JOIN dialogues d ON d.dialogue_id = vc.dialogue_id
+                WHERE vc.track_ids_json LIKE '%"400_Group_G01"%'
+                """
+            ).fetchone()
+            self.assertEqual(combined["text_ja"], "Both A / Both B")
+            self.assertEqual(combined["speaker_primary"], "Hero・Ally")
+            self.assertEqual(combined["canonical_speaker"], "Hero / Ally")
+            self.assertEqual(combined["category"], "voice_group")
+            self.assertEqual(combined["safe_single"], 0)
+            generic_voice = conn.execute(
+                """
+                SELECT speaker_label, canonical_speaker, category, safe_single,
+                       attribution
+                FROM voice_clips
+                WHERE track_ids_json LIKE '%"100_Hero_T02"%'
+                """
+            ).fetchone()
+            self.assertEqual(generic_voice["speaker_label"], "Hero")
+            self.assertEqual(generic_voice["canonical_speaker"], "Hero")
+            self.assertEqual(generic_voice["category"], "voice")
+            self.assertEqual(generic_voice["safe_single"], 1)
+            self.assertEqual(generic_voice["attribution"], "voice_id_character")
+            conn.close()
+
+    def test_shared_safe_voice_is_downgraded(self):
+        key = bytes(range(256)) * 256
+        story = (
+            '<node label="Shared">'
+            '<message speaker="Hero" voice="102_Shared_T01"/>'
+            '<message speaker="Ally" voice="102_Shared_T01"/>'
+            "</node>"
+        ).encode("utf-8")
+        files = [
+            ("root/assets/data_spec/adv/game/scr/001.xml", story, True),
+            (
+                "root/assets/data_spec/adv/game/voice/102_Shared_T01.fcd",
+                b"voice",
+                False,
+            ),
+        ]
+        with tempfile.TemporaryDirectory(prefix="_fpd_shared_test_", dir=ROOT) as tmp:
+            root = Path(tmp)
+            executable = root / "game.exe"
+            executable.write_bytes(_build_pe_with_key_table(key, v2=True))
+            pack_path = _write_synthetic_v2_pack(root, key, files)
+            pack = fpd.parse_fpd_pack(pack_path, key)
+            wav_root = root / "wav"
+            wav_root.mkdir()
+            for entry in fpd.audio_entries(pack.entries):
+                (wav_root / fpd.wav_name(types.SimpleNamespace(wav_prefix="t_"), entry)).write_bytes(
+                    _wav_bytes()
+                )
+            profile = types.SimpleNamespace(
+                game_id="t",
+                title="Test Shared",
+                short_title="TS",
+                schema_name="fpd",
+                languages=("ja",),
+                volume_paths=("pack_v2.bin",),
+                volume_labels=("TS-pack",),
+                volumes=(pack_path,),
+                wav_dir="wav",
+                wav_prefix="t_",
+                wav_root=wav_root,
+                executable_file=executable,
+                codec_dll_file=None,
+                fpd_active_story_only=True,
+            )
+            conn = sqlite3.connect(":memory:")
+            conn.row_factory = sqlite3.Row
+            core._create_schema(conn)
+            conn.execute(
+                "INSERT INTO games VALUES (?,?,?,?,?,?)",
+                ("t", "Test Shared", "TS", "fpd", '["ja"]', 1),
+            )
+            result = fpd.populate_database(
+                conn,
+                profile,
+                read_wav_info=core._read_wav_info,
+                is_group_label=core._is_group_label,
+            )
+            rows = conn.execute(
+                "SELECT category, safe_single, attribution FROM voice_clips"
+            ).fetchall()
+            self.assertEqual(len(rows), 2)
+            self.assertTrue(
+                all(
+                    row["category"] == "voice_group"
+                    and row["safe_single"] == 0
+                    and row["attribution"] == "shared_conflict"
+                    for row in rows
+                )
+            )
+            self.assertTrue(
+                any("downgraded 2 clips" in warning for warning in result["warnings"])
+            )
+            conn.close()
 
     @unittest.skipUnless(
         os.name == "nt" and shutil.which("icacls"),
@@ -292,6 +598,7 @@ class FpdFormatTests(unittest.TestCase):
 class FpdDatabaseTests(unittest.TestCase):
     EXPECTED = {
         "te": {"scripts": 159, "clips": 18127, "assets": 19032},
+        "tm": {"scripts": 71, "clips": 3838, "assets": 4366},
         "tda00": {"scripts": 13, "clips": 2502, "assets": 2732},
         "tda01": {"scripts": 17, "clips": 5930, "assets": 6271},
         "tda02": {"scripts": 122, "clips": 5056, "assets": 5509},
@@ -332,6 +639,107 @@ class FpdDatabaseTests(unittest.TestCase):
                     self.assertEqual(game_audit["unresolved_command_assets"], 0)
                     self.assertEqual(game_audit["missing_voice_assets"], 0)
                     self.assertEqual(game_audit["catalog_uncovered_assets"], 0)
+            tm_audit = audit["games"]["tm"]
+            self.assertEqual(tm_audit["voice_placeholders"], 0)
+            self.assertEqual(tm_audit["shared_audio_across_safe_speakers"], 0)
+            tm_categories = {
+                row["category"]: row["count"]
+                for row in conn.execute(
+                    """
+                    SELECT category, COUNT(*) AS count
+                    FROM voice_clips
+                    WHERE game_id='tm'
+                    GROUP BY category
+                    """
+                )
+            }
+            self.assertEqual(
+                tm_categories,
+                {"voice": 3750, "voice_group": 88},
+            )
+            combined = conn.execute(
+                """
+                SELECT vc.clip_id, d.text_ja, d.speaker_primary,
+                       vc.canonical_speaker, vc.category, vc.attribution,
+                       vc.safe_single
+                FROM voice_clips vc
+                JOIN dialogues d ON d.dialogue_id = vc.dialogue_id
+                WHERE vc.game_id='tm'
+                  AND vc.track_ids_json LIKE '%"400_合成_同時01"%'
+                """
+            ).fetchone()
+            self.assertIsNotNone(combined)
+            self.assertEqual(combined["speaker_primary"], "唯依・志摩子・和泉")
+            self.assertEqual(
+                combined["canonical_speaker"],
+                "唯依 / 志摩子 / 和泉",
+            )
+            self.assertEqual(combined["category"], "voice_group")
+            self.assertEqual(combined["attribution"], "group_single_clip")
+            self.assertEqual(combined["safe_single"], 0)
+            self.assertEqual(combined["text_ja"].count(" / "), 2)
+            combined_members = {
+                row["canonical_speaker"]
+                for row in conn.execute(
+                    """
+                    SELECT canonical_speaker FROM clip_characters
+                    WHERE clip_id=?
+                    """,
+                    (combined["clip_id"],),
+                )
+            }
+            self.assertEqual(combined_members, {"唯依", "志摩子", "和泉"})
+            shared_conflicts = conn.execute(
+                """
+                SELECT d.speaker_primary, vc.category, vc.attribution,
+                       vc.safe_single
+                FROM voice_clips vc
+                JOIN dialogues d ON d.dialogue_id = vc.dialogue_id
+                WHERE vc.game_id='tm'
+                  AND vc.track_ids_json LIKE '%"202_安芸_TM_A0178"%'
+                """
+            ).fetchall()
+            self.assertEqual(len(shared_conflicts), 2)
+            self.assertEqual(
+                {row["speaker_primary"] for row in shared_conflicts},
+                {"安芸", "志摩子"},
+            )
+            self.assertTrue(
+                all(
+                    row["category"] == "voice_group"
+                    and row["attribution"] == "shared_conflict"
+                    and row["safe_single"] == 0
+                    for row in shared_conflicts
+                )
+            )
+            no_text_count = conn.execute(
+                """
+                SELECT COUNT(*)
+                FROM catalog_items c
+                JOIN voice_clips vc ON vc.clip_id = c.clip_id
+                JOIN dialogues d ON d.dialogue_id = vc.dialogue_id
+                WHERE vc.game_id='tm'
+                  AND c.category IN ('voice', 'voice_group')
+                  AND TRIM(COALESCE(d.text_ja, ''))=''
+                """
+            ).fetchone()[0]
+            self.assertEqual(no_text_count, 88)
+            no_text = conn.execute(
+                """
+                SELECT c.item_id
+                FROM catalog_items c
+                JOIN voice_clips vc ON vc.clip_id = c.clip_id
+                WHERE vc.game_id='tm'
+                  AND vc.track_ids_json LIKE '%"201_唯依_TM_Y0001"%'
+                """
+            ).fetchone()
+            self.assertIsNotNone(no_text)
+            detail = core.get_item_detail(item_id=no_text["item_id"])
+            self.assertEqual(detail["text_ja"], "")
+            self.assertEqual(detail["source_note"], core.VOICE_NO_TEXT_NOTE)
+            self.assertTrue(
+                detail["context_label"].endswith(core.VOICE_NO_TEXT_NOTE)
+            )
             explicit = conn.execute(
                 """
                 SELECT canonical_speaker FROM voice_clips

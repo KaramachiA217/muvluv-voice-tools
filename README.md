@@ -20,7 +20,7 @@ Nothing in this repository is legal advice, and no rights holder has endorsed or
 
 This project studies how âge's rUGP archives, CRsa VM scripts, and voice resources relate to one another, and provides a local-only index and browser interface.
 
-Completed and audited so far (nine Steam releases):
+Completed and audited so far (ten Steam releases):
 
 **rUGP / CRSA packaging (four titles)**
 
@@ -29,12 +29,13 @@ Completed and audited so far (nine Steam releases):
 - Muv-Luv photonflowers (`photonflowers11` volumes plus a `unit_size=4` `.rio.ruo1` overlay)
 - Muv-Luv photonmelodies (four `photonmelodies11` volumes without an overlay; includes 352 two-byte `CRio` dialogue placeholders with no audio)
 
-**FPD packaging (five titles)**
+**FPD packaging (six titles)**
 
 - Muv-Luv Alternative Total Eclipse (`obb/pack.bin`, `te-win64vc14-release.exe`, `fzmedia-win64vc14-release-dynamic.dll`)
+- Muv-Luv Alternative: The Imperial Capital Burns (`obb/pack.bin`, `tm-win64vc14-release.exe`, `fzmedia-win64vc14-release-dynamic.dll`)
 - Muv-Luv UNLIMITED TDA00-TDA03 (each title's `obb/pack.bin` and its `tda00`-`tda03` `*-win64vc14-release.exe`)
 
-All nine titles are integrated into local audio decoding, structural mapping, the SQLite index, and the GUI. VM schemas, key bases, volume layouts, and overlays are verified per rUGP title; FPD keys, FCD containers, and scene XML are verified per FPD title. The two packaging families use separate parsing paths rather than shared heuristic guesses.
+All ten titles are integrated into local audio decoding, structural mapping, the SQLite index, and the GUI. VM schemas, key bases, volume layouts, and overlays are verified per rUGP title; FPD v1/v2 keys, FCD containers, and scene XML are verified per FPD title. The two packaging families use separate parsing paths rather than shared heuristic guesses.
 
 ## Investigation Timeline
 
@@ -43,9 +44,10 @@ Major milestones are summarized below.
 - **2026-08-23: tool search, early RioX attempts, and local audio extraction.** The project first tried muzhi's RioX (age Game Graphic/Text Extractor, v1.2.143.810) for text extraction. It could export some dialogue, but it could not extract the target voice data, had encoding limitations on later releases, and did not provide voice references or speaker attribution. Combining bnnm's `oor-extractor` with vgmstream's OOR / VORBIS_OOR decoder then established a local way to find and verify audio streams, while early ICI/TOC and stream-cipher work began.
 - **2026-08-24: format research, failed heuristics, and community collaboration.** TOC/character-registry work and the first public toolkit were assembled. Physical-order, acoustic-clustering, seeded-expansion, and duration-alignment attempts proved unreliable. The project published a help request and later received a key community lead.
 - **2026-11-12: Okusama-daze's community method.** Okusama-daze supplied the community method archived locally as `okusama_daze_method.md`, pointing toward `CVmMsg3`, `COptimizedObs` references, and decodable archive offsets. The project reconstructed ML and MLA VM schemas and implemented `counter -> rank` mapping, which greatly improved results, though mixed-speaker errors and incomplete overlay handling remained.
-- **2026-12-15: structural audit, nine-title expansion, and finalization.** The project corrected `.rio.ruo1` overlay handling, preserved every clip occurrence in multi-clip dialogue, resolved volume and key-base differences, added `CVmSound` coverage, and completed the local GUI and audit. The same structural method was extended to photonflowers and photonmelodies: PF uses an overlay with `unit_size=4`; PM preserves offsets beyond 32 bits across four volumes; and 352 two-byte `CRio` references in two special PM scripts were proven to be audio-less placeholders rather than OOR voices. FPD support was then added for five titles: each PE supplies a 64 KiB key table used to derive a periodic XOR stream for `obb/pack.bin`; TE FCD bodies have an additional block-cipher layer whose tables come from the bundled DLL; and scene XML `voice` and event `id` attributes directly join dialogue, speakers, and FCD assets. Length and duration correlation never participate in mapping decisions.
+- **2026-12-15: structural audit, rUGP and initial FPD expansion, and finalization.** The project corrected `.rio.ruo1` overlay handling, preserved every clip occurrence in multi-clip dialogue, resolved volume and key-base differences, added `CVmSound` coverage, and completed the local GUI and audit. The same structural method was extended to photonflowers and photonmelodies: PF uses an overlay with `unit_size=4`; PM preserves offsets beyond 32 bits across four volumes; and 352 two-byte `CRio` references in two special PM scripts were proven to be audio-less placeholders rather than OOR voices. Initial FPD support was then added for Total Eclipse and UNLIMITED TDA00-TDA03: each PE supplies a 64 KiB key table used to derive a periodic XOR stream for `obb/pack.bin`; TE FCD bodies have an additional block-cipher layer whose tables come from the bundled DLL; and scene XML `voice` and event `id` attributes directly join dialogue, speakers, and FCD assets. Length and duration correlation never participate in mapping decisions.
+- **2026-12-16: FPD v2 support for The Imperial Capital Burns.** FPD v2 pack parsing added compressed name tables and optional per-entry zlib payloads, along with v2 PE key-table references and per-title DLL RVAs for the block-encrypted FCD layer. Its active story scene filter, four-slot message parsing, merged group-voice handling, and shared-speaker conflict downgrade brought the audited scope to ten Steam releases.
 
-The decisive result is structural rather than statistical: every audited script and FPD scene across all nine titles satisfies its structural invariant, with zero parse, resource-resolution, or structural failures.
+The decisive result is structural rather than statistical: every audited script and FPD scene across all ten titles satisfies its structural invariant, with zero parse, resource-resolution, or structural failures.
 
 ## Technical Findings
 
@@ -64,14 +66,14 @@ For the audited ML, MLA, PF, and PM releases, dialogue-to-audio mapping is close
 
 PF stores two `first_records` slots: the first is Japanese and the second is English or Chinese depending on the script. The project classifies that second slot per script from character statistics instead of writing the same slot into both language columns.
 
-### FPD (five titles)
+### FPD (six titles)
 
-Total Eclipse and UNLIMITED TDA00-TDA03 use a separate FPD structure; they do not use `.rio` overlays or OOR scanning:
+The FPD titles (Total Eclipse, The Imperial Capital Burns, and UNLIMITED TDA00-TDA03) use separate FPD structures; they do not use `.rio` overlays or OOR scanning:
 
-1. `obb/pack.bin` starts with `FPD\0` and contains a file index and data area. Each entry records a UTF-8 path, relative offset, size, and flags. The tool reads a 64 KiB static table from the matching Windows executable through its PE RVA and XORs it with a deterministic MD5 stream to derive a periodic XOR key. Both the index and every file are XORed independently from stream offset 0; one file never carries a stream position into the next.
-2. Each pack `.fcd` is an audio container. TDA00-TDA03 FCD bodies are plaintext Ogg. TE `version=2,count=1,kind=2` FCD bodies have an additional custom Blowfish-like 16-round block cipher: initial P/S tables and a 16 KiB salt are read from the fixed RVAs of `fzmedia-win64vc14-release-dynamic.dll`, and the key is MD5 of the FCD's 12-byte salt field plus that DLL salt. After decryption, allowed whitespace after complete Ogg pages is normalized and `vgmstream-cli.exe` produces the WAV file.
-3. Scene XML under `scr/` (excluding `localized/`) supplies mappings directly: `<message>` and `<message_sync>` carry dialogue `text`, explicit `speaker`, and `voice`; the `voice` value directly matches the stem of `voice/<voice>.fcd`. No length, duration, ordering, or similarity pairing is used.
-4. Each line's explicit XML `speaker` is authoritative after NFKC and whitespace normalization. Multi-character labels separated by `・` are split and marked as group clips; group labels such as `一同`, `全員`, `たち`, and `メンバー` never enter the safe-single set. Only when `speaker` is missing or a placeholder such as `――` does attribution fall back to a character segment embedded in the `voice` ID (`<number>_<character>_...` or `<character>_...`). When one `voice` file is reused by multiple lines, each occurrence keeps its own explicit speaker instead of treating the filename segment as the sole character.
+1. `obb/pack.bin` starts with `FPD\0` and contains a directory and data area. FPD v1 embeds UTF-8 paths in the decrypted index; FPD v2 uses 32-byte entries with relative name offsets and a shared zlib-compressed name table, and a nonzero `uncompressed_size` marks entries whose payload is also zlib-compressed. The tool reads a 64 KiB static table from the matching Windows executable through its PE RVA, accepting both legacy and v2 key-table reference encodings, and XORs it with a deterministic MD5 stream to derive a periodic XOR key. Both the index and every file are XORed independently from stream offset 0; one file never carries a stream position into the next.
+2. Each pack `.fcd` is an audio container. TDA00-TDA03 FCD bodies are plaintext Ogg. Total Eclipse and The Imperial Capital Burns `version=2,count=1,kind=2` FCD bodies have an additional custom Blowfish-like 16-round block cipher: initial P/S tables and a 16 KiB salt are read from per-title RVAs of `fzmedia-win64vc14-release-dynamic.dll` (`0x29A090` / `0x2B4F10` for TE and `0x29A150` / `0x2AFF10` for TM), and the key is MD5 of the FCD's 12-byte salt field plus that DLL salt. After decryption, allowed whitespace after complete Ogg pages is normalized and `vgmstream-cli.exe` produces the WAV file.
+3. Scene XML under `scr/` (excluding `localized/`) supplies `voice` and event mappings directly. For FPD v2, only the 71 active story scenes are indexed: `__system__.xml`, `*_dim.xml`, `*_dim_dummy.xml`, and `*（原作退避）.xml` are skipped. A `<message>` or `<message_sync>` can contain up to four `speaker` / `text` / `voice` slots (the base names plus suffixes `1`-`3`). Ordinary slots become separate dialogues; a multi-speaker message whose sole `voice` is on slot 0 is merged into one group clip retaining all texts and speakers. Voice references without any text slot are retained and annotated as having no independent script text instead of inventing dialogue. No length, duration, ordering, or similarity pairing is used.
+4. Each line's explicit XML `speaker` is authoritative after NFKC and whitespace normalization. Multi-character labels separated by `・` are split and marked as group clips; group labels such as `一同`, `全員`, `たち`, `メンバー`, `中隊`, `分隊`, and TM's `合成` / `声援` never enter the safe-single set. Only when `speaker` is missing or a placeholder such as `――` (or `声` in TM multi-slot messages) does attribution fall back to a character segment embedded in the `voice` ID (`<number>_<character>_...` or `<character>_...`). When one `voice` file is reused by multiple lines, each occurrence keeps its own explicit speaker. If a clip marked safe-single is reused across distinct explicit speakers, all such occurrences are downgraded to `voice_group` with `shared_conflict` attribution.
 5. `<bgm_play id="...">` and `<se_play id="...">` directly match `bgm/<id>.fcd` and `se/<id>.fcd`. `*_stop` and `stop_all_*` commands are recorded as control events without being reported as missing play assets. All `voice`, `bgm`, and `se` FCD assets, including those not referenced by a scene, are added to the local catalog.
 
 ### Local Audit Results
@@ -85,24 +87,25 @@ The numbers below come from audits performed by the maintainer on **locally owne
 | photonflowers | rUGP/CRSA | 201 | 47 | 7,707 | 0 | 287 | 3,396 |
 | photonmelodies | rUGP/CRSA | 265 | 98 | 20,940 | 352 | 758 | 6,324 |
 | Total Eclipse | FPD | 159 | 155 | 18,127 | 0 | 642 | 9,362 |
+| The Imperial Capital Burns | FPD v2 | 71 | 68 | 3,838 | 0 | 168 | 2,438 |
 | UNLIMITED TDA00 | FPD | 13 | 12 | 2,502 | 0 | 70 | 1,275 |
 | UNLIMITED TDA01 | FPD | 17 | 16 | 5,930 | 0 | 121 | 2,318 |
 | UNLIMITED TDA02 | FPD | 122 | 120 | 5,056 | 0 | 146 | 2,214 |
 | UNLIMITED TDA03 | FPD | 106 | 100 | 5,451 | 0 | 191 | 2,183 |
 
-Across all nine titles: script/scene parse errors 0, structural invariant failures 0, unresolved command resources 0, missing voice assets 0, and catalog assets left uncovered 0. The 80,978 OOR audio assets in four rUGP titles and 39,462 FCD audio assets in five FPD titles (120,440 local audio assets total) all decode to readable WAV files under Windows, with zero missing WAVs. The OOR first-run path includes a small compatibility adapter for valid OOR pages that exceed vgmstream's 159-packet page limit or whose final page is shorter than its 512-byte read window. PM's 352 `voice_placeholder` rows are audio-less placeholders, tracked separately from decode failures or missing audio.
+Across all ten titles: script/scene parse errors 0, structural invariant failures 0, unresolved command resources 0, missing voice assets 0, and catalog assets left uncovered 0. The 80,978 OOR audio assets in four rUGP titles and 43,828 FCD audio assets in six FPD titles (124,806 local audio assets total) all decode to readable WAV files under Windows, with zero missing WAVs. The OOR first-run path includes a small compatibility adapter for valid OOR pages that exceed vgmstream's 159-packet page limit or whose final page is shorter than its 512-byte read window. PM's 352 `voice_placeholder` rows are audio-less placeholders, tracked separately from decode failures or missing audio.
 
 ## Repository Content and Local Use
 
-The repository provides source code, tests, format notes, and public build rules, but no pre-generated game-derived data. The active GUI declares nine `PROFILES`: `ml`, `mla`, `pf`, `pm`, `te`, `tda00`, `tda01`, `tda02`, and `tda03`. The first four use the rUGP/CRSA path; the last five use FPD. `muv_voice/fpd.py` is an original standard-library implementation.
+The repository provides source code, tests, format notes, and public build rules, but no pre-generated game-derived data. The active GUI declares ten `PROFILES`: `ml`, `mla`, `pf`, `pm`, `te`, `tm`, `tda00`, `tda01`, `tda02`, and `tda03`. The first four use the rUGP/CRSA path; the last six use FPD. `muv_voice/fpd.py` is an original standard-library implementation.
 
-The GUI browses a locally generated index across all nine titles by category, speaker, safe-single status, search term, and page, and supports local WAV playback, shared-audio inspection, and filtered export. Export output goes only to `local/exports/` inside the tool directory. The tool never modifies original `.rio`, `.ruo1`, `.ici`, `obb/pack.bin`, executables, or decoded WAV files.
+The GUI browses a locally generated index across all ten titles by category, speaker, safe-single status, search term, and page, and supports local WAV playback, shared-audio inspection, and filtered export. Export output goes only to `local/exports/` inside the tool directory. The tool never modifies original `.rio`, `.ruo1`, `.ici`, `obb/pack.bin`, executables, or decoded WAV files.
 
 ### Current Runtime Is Windows
 
 - The verified and supported deployment path is **Windows 10/11**. `start_voice_gui.cmd` is the canonical Windows batch launcher; `启动语音检索.cmd` is kept as a Chinese-name compatibility wrapper that forwards to it. The launcher searches for `python.exe` / `pythonw.exe`, the `py` launcher, `%LOCALAPPDATA%`, and `%ProgramFiles%`.
 - The CRSA decryption, FPD parsing, VM/XML mapping core, and GUI use only the Python standard library and tkinter. The core may be portable, but this project currently has no Linux/macOS launcher and has not validated GUI deployment on those systems. Linux must not be described as the current supported GUI environment.
-- The public repository includes the minimal `tools/AgeReVerse_rUGP/` subset and its MIT license for rUGP/CRSA. FPD parsing lives in the project-owned `muv_voice/fpd.py` and does not depend on AgeReVerse. All nine titles require Windows `vgmstream-cli.exe` prepared as described in step 4; the four rUGP titles additionally require a user-supplied `oor-extractor.exe`, while the five FPD titles need no `oor-extractor.exe` and use their own `obb/pack.bin`, executable, and TE DLL.
+- The public repository includes the minimal `tools/AgeReVerse_rUGP/` subset and its MIT license for rUGP/CRSA. FPD parsing lives in the project-owned `muv_voice/fpd.py` and does not depend on AgeReVerse. All ten titles require Windows `vgmstream-cli.exe` prepared as described in step 4; the four rUGP titles additionally require a user-supplied `oor-extractor.exe`, while the six FPD titles need no `oor-extractor.exe` and use their own `obb/pack.bin`, executable, and DLL where the title's FCD layer requires one.
 - Early research used Linux ELF builds of `oor-extractor` and `vgmstream-cli`; those legacy binaries have been removed from the current repository and remain only in Git history (the local research directory `tools/bin/` is also not committed). First-run preparation on Windows uses `vgmstream-cli.exe` from `tools/decoders/win64/` for all titles, plus `oor-extractor.exe` only for rUGP/CRSA. Paths may be set through `MUV_VOICE_VGMSTREAM` and `MUV_VOICE_OOR_EXTRACTOR`. `oor-extractor.exe` is **not redistributed by this project**; users obtain or build it themselves from upstream as described in "Obtain or build `oor-extractor.exe` yourself" below. "The historical extraction used Linux/WSL" does not mean "the current tool requires Linux".
 
 ### Directory and Data Boundaries
@@ -113,7 +116,7 @@ The GUI browses a locally generated index across all nine titles by category, sp
 | `start_voice_gui.cmd` | Canonical Windows GUI launcher | Yes |
 | `启动语音检索.cmd` | Chinese-name compatibility wrapper that calls `start_voice_gui.cmd` | Yes |
 | `tools/AgeReVerse_rUGP/` | minimal AgeReVerse MIT parser subset, local schema/parser extensions, and license | Yes |
-| `tools/decoders/` | local decoder directory: `vgmstream-cli.exe` (all nine titles) may ship with `COPYING`; `oor-extractor.exe` (rUGP four titles only) is obtained or built by the user and is not redistributed by this project | No; currently ignored |
+| `tools/decoders/` | local decoder directory: `vgmstream-cli.exe` (all ten titles) may ship with `COPYING`; `oor-extractor.exe` (rUGP four titles only) is obtained or built by the user and is not redistributed by this project | No; currently ignored |
 | `tools/cache/` | generated CRSA scans, OOR manifests, offset maps, and per-title decode-failure records | No |
 | `tools/bin/` | local historical Linux research binaries (not part of the current repository) | No; unused by current GUI |
 | `local/games/` | read-only local game inputs (rUGP `.rio` sets or FPD `obb/pack.bin`, executable, and DLL) | No |
@@ -168,7 +171,7 @@ $env:MUV_VOICE_PYTHON = (Resolve-Path '<path-to-python.exe>').Path
 
 #### 3. Connect Steam roots as read-only inputs
 
-The current `PROFILES` in `muv_voice/core.py` read nine directories: `local\games\muvluv`, `local\games\muvluv-alternative`, `local\games\Muv-Luv photonflowers`, `local\games\Muv-Luv photonmelodies`, `local\games\Muv-Luv Alternative Total Eclipse`, and `local\games\Muv-Luv UNLIMITED TDA00` through `local\games\Muv-Luv UNLIMITED TDA03`. If the user already has Steam installations under a standard `steamapps\common` directory, the preparation command can create the junctions and start the full first-run flow:
+The current `PROFILES` in `muv_voice/core.py` read ten directories: `local\games\muvluv`, `local\games\muvluv-alternative`, `local\games\Muv-Luv photonflowers`, `local\games\Muv-Luv photonmelodies`, `local\games\Muv-Luv Alternative Total Eclipse`, `local\games\The Imperial Capital Burns`, and `local\games\Muv-Luv UNLIMITED TDA00` through `local\games\Muv-Luv UNLIMITED TDA03`. If the user already has Steam installations under a standard `steamapps\common` directory, the preparation command can create the junctions and start the full first-run flow:
 
 ```powershell
 & $python -m muv_voice.prepare --games-root '<Steam library>\steamapps\common' --workers 8
@@ -183,19 +186,20 @@ cmd /c mklink /J "local\games\muvluv-alternative" "<Steam path>\Muv-Luv Alternat
 cmd /c mklink /J "local\games\Muv-Luv photonflowers" "<Steam path>\Muv-Luv photonflowers"
 cmd /c mklink /J "local\games\Muv-Luv photonmelodies" "<Steam path>\Muv-Luv photonmelodies"
 cmd /c mklink /J "local\games\Muv-Luv Alternative Total Eclipse" "<Steam path>\Muv-Luv Alternative Total Eclipse"
+cmd /c mklink /J "local\games\The Imperial Capital Burns" "<Steam path>\The Imperial Capital Burns"
 cmd /c mklink /J "local\games\Muv-Luv UNLIMITED TDA00" "<Steam path>\Muv-Luv UNLIMITED TDA00"
 cmd /c mklink /J "local\games\Muv-Luv UNLIMITED TDA01" "<Steam path>\Muv-Luv UNLIMITED TDA01"
 cmd /c mklink /J "local\games\Muv-Luv UNLIMITED TDA02" "<Steam path>\Muv-Luv UNLIMITED TDA02"
 cmd /c mklink /J "local\games\Muv-Luv UNLIMITED TDA03" "<Steam path>\Muv-Luv UNLIMITED TDA03"
 ```
 
-Junctions are created only under the tool's `local\games\`; the game installation is never modified. Each rUGP directory must contain that title's `.rio` volumes, `.rio.ici` index, and `.rio.ruo1` overlay where present (photonmelodies has none). Each FPD directory must contain `obb\pack.bin` and its matching `*-win64vc14-release.exe`; Total Eclipse also needs `fzmedia-win64vc14-release-dynamic.dll`.
+Junctions are created only under the tool's `local\games\`; the game installation is never modified. Each rUGP directory must contain that title's `.rio` volumes, `.rio.ici` index, and `.rio.ruo1` overlay where present (photonmelodies has none). Each FPD directory must contain `obb\pack.bin` and its matching `*-win64vc14-release.exe`; Total Eclipse and The Imperial Capital Burns also need `fzmedia-win64vc14-release-dynamic.dll`.
 
 #### 4. Prepare the Windows decoders yourself
 
 **rUGP/CRSA four titles only: obtain or build `oor-extractor.exe`**
 
-Total Eclipse and UNLIMITED TDA00-TDA03 do not need `oor-extractor.exe`. For rUGP/CRSA, `oor-extractor.exe` is **not redistributed by this project** in its public repository, releases, or portable bundles. Upstream [`bnnm/vgm-tools`](https://github.com/bnnm/vgm-tools) publishes the source and a Windows build under `misc/oor-extractor/` at commit `d61e96fb64f0ac0644c117bc510557210b649e53`, but declares no license for them. Obtain the executable directly from upstream or compile it yourself from the upstream sources. Place it at `tools\decoders\win64\oor-extractor.exe`, or keep it elsewhere and point `MUV_VOICE_OOR_EXTRACTOR` to it.
+None of the six FPD titles needs `oor-extractor.exe`. For rUGP/CRSA, `oor-extractor.exe` is **not redistributed by this project** in its public repository, releases, or portable bundles. Upstream [`bnnm/vgm-tools`](https://github.com/bnnm/vgm-tools) publishes the source and a Windows build under `misc/oor-extractor/` at commit `d61e96fb64f0ac0644c117bc510557210b649e53`, but declares no license for them. Obtain the executable directly from upstream or compile it yourself from the upstream sources. Place it at `tools\decoders\win64\oor-extractor.exe`, or keep it elsewhere and point `MUV_VOICE_OOR_EXTRACTOR` to it.
 
 **Option A: Download the upstream build from the pinned commit**
 
@@ -229,13 +233,13 @@ If `$srcDir` already exists, choose another temporary directory name or clean it
 $env:MUV_VOICE_OOR_EXTRACTOR = (Resolve-Path '<path-to-oor-extractor.exe>').Path
 ```
 
-**All nine titles also require `vgmstream-cli.exe`**
+**All ten titles also require `vgmstream-cli.exe`**
 
 `vgmstream` is available from the official Windows 64-bit r2168 release: [release page](https://github.com/vgmstream/vgmstream/releases/tag/r2168), archive [vgmstream-win64.zip](https://github.com/vgmstream/vgmstream/releases/download/r2168/vgmstream-win64.zip). Extract the top-level `vgmstream-cli.exe`, all DLLs, `COPYING`, `README.md`, and `USAGE.md` together into `tools\decoders\win64\vgmstream\`; the DLLs must remain beside `vgmstream-cli.exe`. If stored elsewhere, point `MUV_VOICE_VGMSTREAM` to the executable and keep the DLLs in the same directory.
 
 #### 5. Validate the toolchain and schema
 
-The following full nine-title check covers the public parsers, Windows decoder entry points, and the user's own game files. DLLs must remain beside `vgmstream-cli.exe`. For an FPD-only deployment, remove `$crsaToolchain` and `$crsaGameFiles` from `$required`; to prepare only some profiles, also pass `--games <comma-separated profile IDs> --skip-build` to `muv_voice.prepare`.
+The following full ten-title check covers the public parsers, Windows decoder entry points, and the user's own game files. DLLs must remain beside `vgmstream-cli.exe`. For a six-title FPD-only deployment, remove `$crsaToolchain` and `$crsaGameFiles` from `$required`; to prepare only some profiles, also pass `--games <comma-separated profile IDs> --skip-build` to `muv_voice.prepare`.
 
 ```powershell
 $publicToolchain = @(
@@ -276,6 +280,9 @@ $fpdGameFiles = @(
   'local\games\Muv-Luv Alternative Total Eclipse\obb\pack.bin',
   'local\games\Muv-Luv Alternative Total Eclipse\te-win64vc14-release.exe',
   'local\games\Muv-Luv Alternative Total Eclipse\fzmedia-win64vc14-release-dynamic.dll',
+  'local\games\The Imperial Capital Burns\obb\pack.bin',
+  'local\games\The Imperial Capital Burns\tm-win64vc14-release.exe',
+  'local\games\The Imperial Capital Burns\fzmedia-win64vc14-release-dynamic.dll',
   'local\games\Muv-Luv UNLIMITED TDA00\obb\pack.bin',
   'local\games\Muv-Luv UNLIMITED TDA00\tda00-win64vc14-release.exe',
   'local\games\Muv-Luv UNLIMITED TDA01\obb\pack.bin',
@@ -312,11 +319,11 @@ From the tool root on a copy of the game archives the user owns:
 & $python -m muv_voice.prepare --workers 8
 ```
 
-For the four rUGP titles, this command scans CRSA scripts, runs `oor-extractor` for OOR offsets, writes per-title offset indexes, decodes missing streams to `local/extracted/wav/`, and applies the OOR compatibility adapter when vgmstream rejects an oversized or short page. For the five FPD titles, it reads `obb\pack.bin` and the matching executable/DLL, applies the FPD periodic XOR and FCD container rules, and decodes the Ogg streams. It then builds the nine-title SQLite atlas and nine TSVs. Existing outputs are reused. `--refresh` re-scans CRSA metadata, `--retry-failed` retries entries recorded in `tools/cache/decode_<game>_failures.json`, and `--games te --skip-build` prepares one profile. Building the complete combined database requires all nine titles. For the nine audited Steam releases, a clean run decodes 80,978 OOR streams and 39,462 FPD audio assets (120,440 files total) with zero missing WAVs.
+For the four rUGP titles, this command scans CRSA scripts, runs `oor-extractor` for OOR offsets, writes per-title offset indexes, decodes missing streams to `local/extracted/wav/`, and applies the OOR compatibility adapter when vgmstream rejects an oversized or short page. For the six FPD titles, it reads `obb\pack.bin` and the matching executable/DLL, applies the FPD v1/v2 periodic XOR and FCD container rules, and decodes the Ogg streams. It then builds the ten-title SQLite atlas and ten TSVs. Existing outputs are reused. `--refresh` re-scans CRSA metadata, `--retry-failed` retries entries recorded in `tools/cache/decode_<game>_failures.json`, and `--games tm --skip-build` prepares one profile. Building the complete combined database requires all ten titles. For the ten audited Steam releases, a clean run decodes 80,978 OOR streams and 43,828 FPD audio assets (124,806 files total) with zero missing WAVs.
 
 ```powershell
 & $python -m unittest discover -s tests -v
-& $python -c "from muv_voice import core; a=core.audit_database(); assert a['ok']; assert {'ml','mla','pf','pm','te','tda00','tda01','tda02','tda03'} <= set(a['games']); assert a['total_invariant_failures'] == 0; assert a['total_missing_voice_assets'] == 0; assert a['total_voice_placeholders'] == 352; print('audit ok', sorted(a['games']))"
+& $python -c "from muv_voice import core; a=core.audit_database(); assert a['ok']; assert {'ml','mla','pf','pm','te','tm','tda00','tda01','tda02','tda03'} <= set(a['games']); assert a['total_invariant_failures'] == 0; assert a['total_missing_voice_assets'] == 0; assert a['total_voice_placeholders'] == 352; print('audit ok', sorted(a['games']))"
 ```
 
 Integration tests skip automatically when real game files, parser dependencies, or the database are absent; skipped integration tests do not count as a complete deployment. PM's 352 `voice_placeholder` rows are audio-less placeholders, not missing WAVs. Structural invariant failures, unresolved command resources, or missing voice assets must be investigated.
@@ -353,13 +360,13 @@ To rebuild only `muv_voice/data/` from already prepared caches and WAVs:
 
 - Python not found: set `MUV_VOICE_PYTHON` or provide a complete Python with Tk/Tcl under `runtime\python\`.
 - `ModuleNotFoundError: rUGP`: confirm that this is a complete public clone and do not delete `tools/AgeReVerse_rUGP/`; if an old download or incomplete archive lacks the directory, fetch the current `main` again.
-- `oor-extractor.exe` not found: required only for the four rUGP/CRSA titles; obtain or build it as described in step 4, place it under `tools\decoders\win64\`, or set `MUV_VOICE_OOR_EXTRACTOR`. This project does not redistribute it in the repository, releases, or portable bundles, and the five FPD titles do not use it.
+- `oor-extractor.exe` not found: required only for the four rUGP/CRSA titles; obtain or build it as described in step 4, place it under `tools\decoders\win64\`, or set `MUV_VOICE_OOR_EXTRACTOR`. This project does not redistribute it in the repository, releases, or portable bundles, and the six FPD titles do not use it.
 - `vgmstream-cli.exe` not found: place it with its DLLs and `COPYING` under `tools\decoders\win64\vgmstream\`, or set `MUV_VOICE_VGMSTREAM`.
-- Missing game files: verify the links in `local\games\` or pass `--games-root`. rUGP titles need their `.rio` volumes, `.ici`, and overlay where present; FPD titles need `obb\pack.bin`, the matching title executable, and the TE DLL. Never invent or substitute another title's archives.
-- `FPD key-generator signature not found`, `unsupported TE FCD header`, or FPD decryption errors: confirm that the directory points to the audited Steam release and that `obb\pack.bin`, the matching executable, and the TE DLL come from the same installation; do not mix releases or DLLs.
+- Missing game files: verify the links in `local\games\` or pass `--games-root`. rUGP titles need their `.rio` volumes, `.ici`, and overlay where present; FPD titles need `obb\pack.bin` and the matching title executable, with `fzmedia-win64vc14-release-dynamic.dll` also required for Total Eclipse and The Imperial Capital Burns. Never invent or substitute another title's archives.
+- `FPD key-generator signature not found`, `unsupported TE FCD header`, or FPD decryption errors: confirm that the directory points to the audited Steam release and that `obb\pack.bin`, the matching executable, and any required DLL come from the same installation; do not mix releases or DLLs.
 - `unsupported CRsa schema: ml`: an upstream-only PF/PM schema is being used; restore the locally extended `crsa_vm_schema.json`.
 - Decode failures: inspect `tools/cache/decode_<game>_failures.json`; rerun `python -m muv_voice.prepare --retry-failed`. Missing WAV files should not be substituted from another title.
-- Missing `voice_atlas.sqlite`: run `python -m muv_voice.prepare`. The complete combined database needs all nine game inputs, all decoded WAVs, the public parsers, and `vgmstream`; processing rUGP/CRSA additionally needs a user-supplied `oor-extractor.exe`.
+- Missing `voice_atlas.sqlite`: run `python -m muv_voice.prepare`. The complete combined database needs all ten game inputs, all decoded WAVs, the public parsers, and `vgmstream`; processing rUGP/CRSA additionally needs a user-supplied `oor-extractor.exe`.
 
 A one-file executable or a drop-in unpacker that runs inside the game installation is not implemented. The supported delivery boundary is an independent Windows tool directory used with the user's own local game copies; `muv_voice.prepare` (or the GUI's first-run progress flow) creates caches, WAVs, SQLite, and TSVs locally. Public repositories and releases must continue to exclude game archives, extracted audio, caches, databases, and mapping exports.
 
@@ -406,7 +413,7 @@ This project would not have been possible without years of public reverse-engine
 
 - **KaramachiA217 (project maintainer and original researcher)**: initiated the investigation, carried out the early tool search, TOC/OOR experiments, public help request, iterative mapping attempts, and final local structural-mapping and workbench consolidation. The public repository exists because of that sustained work.
 - **Early listening-check and validation participants**: local listening tests exposed wrong alignments, branch-order mistakes, mixed-speaker clips, and false confidence from statistical correlation. Those failures directly motivated the per-script structural invariant and the separation of safe-single, group, and untagged voice categories.
-- **Maintainers and contributors to the local Muv-Luv Voice Tools work**: the parser extension, overlay mapping, multi-clip handling, asset-to-volume ownership fix, `CVmSound` indexing, FPD index/PE key/FCD/TE DLL/XML mapping support, audit scripts, SQLite catalog, search/export GUI, regression tests, and documentation cleanup were developed and checked in this workspace. The project-owned code is released under MIT; historical third-party notices are preserved separately.
+- **Maintainers and contributors to the local Muv-Luv Voice Tools work**: the parser extension, overlay mapping, multi-clip handling, asset-to-volume ownership fix, `CVmSound` indexing, FPD v1/v2 index, PE key, FCD, TE/TM DLL, and XML mapping support, audit scripts, SQLite catalog, search/export GUI, regression tests, and documentation cleanup were developed and checked in this workspace. The project-owned code is released under MIT; historical third-party notices are preserved separately.
 - **Users and testers of the local GUI**: feedback on filtering, missing-audio reporting, export packaging, and Chinese display wording helped keep the workbench usable without turning it into a distributor of game material.
 
 ### Game creators and rights holders

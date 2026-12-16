@@ -53,6 +53,7 @@ from . import fpd as fpd_format  # noqa: E402
 
 BUILDER_VERSION = "voice-atlas-3"
 DB_SCHEMA_VERSION = 2
+VOICE_NO_TEXT_NOTE = "脚本未提供独立台词"
 U32_MASK = 0xFFFFFFFF
 KEY_BASE_A = 0xA2FB6AD1
 KEY_BASE_B = 0x22FACF27
@@ -87,6 +88,9 @@ class GameProfile:
     game_dir_path: str = ""
     executable_path: str = ""
     codec_dll_path: str = ""
+    fcd_values_rva: int = 0
+    fcd_salt_rva: int = 0
+    fpd_active_story_only: bool = False
 
     @property
     def volumes(self) -> tuple[Path, ...]:
@@ -225,6 +229,39 @@ PROFILES: dict[str, GameProfile] = {
             "local/games/Muv-Luv Alternative Total Eclipse/"
             "fzmedia-win64vc14-release-dynamic.dll"
         ),
+        fcd_values_rva=0x29A090,
+        fcd_salt_rva=0x2B4F10,
+    ),
+    "tm": GameProfile(
+        game_id="tm",
+        title="Muv-Luv Alternative: The Imperial Capital Burns",
+        short_title="TM",
+        schema_name="fpd",
+        volume_paths=(
+            "local/games/The Imperial Capital Burns/obb/pack.bin",
+        ),
+        volume_labels=("TM-pack",),
+        scan_prefix="TM-",
+        offset_map_path="",
+        offset_map_mode="",
+        wav_dir="local/extracted/wav/tm",
+        wav_prefix="tm_",
+        languages=("ja",),
+        overlay_path="",
+        characters_json="",
+        scan_json="",
+        format_kind="fpd",
+        game_dir_path="local/games/The Imperial Capital Burns",
+        executable_path=(
+            "local/games/The Imperial Capital Burns/tm-win64vc14-release.exe"
+        ),
+        codec_dll_path=(
+            "local/games/The Imperial Capital Burns/"
+            "fzmedia-win64vc14-release-dynamic.dll"
+        ),
+        fcd_values_rva=0x29A150,
+        fcd_salt_rva=0x2AFF10,
+        fpd_active_story_only=True,
     ),
     "tda00": GameProfile(
         game_id="tda00",
@@ -1841,6 +1878,13 @@ def _populate_catalog(conn: sqlite3.Connection) -> None:
             f"{volume_label} @ {rel_offset:#x} · 命令 {command_order} · "
             f"片段 {clip_order + 1}/{clip_total}"
         )
+        source_note = (
+            VOICE_NO_TEXT_NOTE
+            if category in {"voice", "voice_group"} and not primary_text
+            else ""
+        )
+        if source_note:
+            context_label = f"{context_label} · {source_note}"
         search_text = " ".join(
             part
             for part in (
@@ -1850,6 +1894,7 @@ def _populate_catalog(conn: sqlite3.Connection) -> None:
                 text_ja,
                 text_en,
                 text_zh,
+                source_note,
                 wav_name,
                 volume_label,
                 f"{rel_offset:#x}",
@@ -2306,7 +2351,8 @@ def _write_tsv_exports(db_path: Path) -> dict[str, Any]:
                 writer = csv.writer(stream, delimiter="\t", lineterminator="\n")
                 writer.writerow(columns)
                 for row in rows:
-                    writer.writerow([escape(row[name]) for name in columns])
+                    item = _add_item_notes(dict(row))
+                    writer.writerow([escape(item[name]) for name in columns])
                     count += 1
             outputs[out_path.name] = {"rows": count, "bytes": out_path.stat().st_size}
     return outputs
@@ -2683,6 +2729,21 @@ def _where_clause(filters: Mapping[str, Any] | None) -> tuple[str, list[Any]]:
     return (" WHERE " + " AND ".join(clauses)) if clauses else "", params
 
 
+def _add_item_notes(item: dict[str, Any]) -> dict[str, Any]:
+    note = ""
+    if (
+        item.get("category") in {"voice", "voice_group"}
+        and not any(item.get(field) for field in ("text_ja", "text_en", "text_zh"))
+    ):
+        note = VOICE_NO_TEXT_NOTE
+    item["source_note"] = note
+    if note:
+        label = str(item.get("context_label") or "").strip()
+        if note not in label:
+            item["context_label"] = f"{label} · {note}" if label else note
+    return item
+
+
 def _row_to_item(row: sqlite3.Row) -> dict[str, Any]:
     item = dict(row)
     try:
@@ -2691,7 +2752,7 @@ def _row_to_item(row: sqlite3.Row) -> dict[str, Any]:
         item["canonical_speakers"] = []
     item["safe_single"] = bool(item.get("safe_single"))
     item["exists"] = bool(item.get("exists_flag"))
-    return item
+    return _add_item_notes(item)
 
 
 def query_catalog(

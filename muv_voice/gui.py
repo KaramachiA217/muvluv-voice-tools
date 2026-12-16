@@ -1390,11 +1390,20 @@ class VoiceAtlasApp:
             text_widget.insert("end", heading + "\n", "heading")
             text_widget.insert("end", value + "\n", "body")
         if not wrote:
-            text_widget.insert(
-                "end",
-                detail.get("context_label") or "无台词文本",
-                "muted",
-            )
+            if detail.get("source_note"):
+                text_widget.insert("end", "备注\n", "heading")
+                text_widget.insert(
+                    "end",
+                    "脚本未给此语音提供独立台词；原文中没有可映射的文本字段，"
+                    "不是解析遗漏。\n",
+                    "body",
+                )
+            else:
+                text_widget.insert(
+                    "end",
+                    detail.get("context_label") or "无台词文本",
+                    "muted",
+                )
         text_widget.configure(state="disabled")
 
     def _render_detail_refs(self, detail: dict) -> None:

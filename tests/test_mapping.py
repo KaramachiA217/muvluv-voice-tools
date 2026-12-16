@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import sqlite3
 import sys
 import tempfile
 import types
@@ -23,6 +24,30 @@ from muv_voice import core
 
 
 class MappingStructureTests(unittest.TestCase):
+    def test_no_text_voice_gets_source_note_without_inventing_dialogue(self):
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            """
+            SELECT 1 AS clip_id, 'voice' AS category,
+                   '' AS text_ja, '' AS text_en, '' AS text_zh,
+                   'TM-pack @ 0x29eb834f · 命令 2 · 片段 1/1' AS context_label,
+                   '[]' AS canonical_speakers_json,
+                   1 AS safe_single, 1 AS exists_flag
+            UNION ALL
+            SELECT 2, 'voice', 'text', '', '',
+                   'TM-pack @ 0x1 · 命令 3 · 片段 1/1',
+                   '[]', 1, 1
+            """
+        ).fetchall()
+        empty, normal = [core._row_to_item(row) for row in rows]
+        self.assertEqual(empty["source_note"], core.VOICE_NO_TEXT_NOTE)
+        self.assertTrue(empty["context_label"].endswith(core.VOICE_NO_TEXT_NOTE))
+        self.assertEqual(empty["text_ja"], "")
+        self.assertEqual(normal["source_note"], "")
+        self.assertNotIn(core.VOICE_NO_TEXT_NOTE, normal["context_label"])
+        conn.close()
+
     def test_overlay_scripts_cover_all_base_scan_locations(self):
         expected = {"ml": 253, "mla": 255}
         for game_id, expected_count in expected.items():
@@ -194,6 +219,7 @@ class MappingDatabaseTests(unittest.TestCase):
             "pf": 7707,
             "pm": 20940,
             "te": 18127,
+            "tm": 3838,
             "tda00": 2502,
             "tda01": 5930,
             "tda02": 5056,
