@@ -103,7 +103,7 @@ Total Eclipse、The Imperial Capital Burns 与 UNLIMITED TDA00–TDA03 的映射
 
 ### 当前运行环境是 Windows
 
-- 当前验证和支持的部署方式是 **Windows 10/11**。`start_voice_gui.cmd` 是标准 Windows 批处理启动器；`启动语音检索.cmd` 保留为中文名兼容入口，只负责转调标准启动器。启动脚本会查找 `python.exe` / `pythonw.exe`、`py` 启动器、`%LOCALAPPDATA%` 和 `%ProgramFiles%`。
+- 当前验证和支持的部署方式是 **Windows 10/11**。`start_voice_gui.cmd` 是标准 Windows 批处理启动器；`启动语音检索.cmd` 保留为中文名兼容入口，只负责转调标准启动器。启动脚本会查找 `python.exe` / `pythonw.exe`、`py` 启动器、`%LOCALAPPDATA%` 和 `%ProgramFiles%`。GUI 支持中文与英文界面：中文 Windows 默认中文，其他系统默认英文；也可通过 `MUV_VOICE_LANG=zh|en`、`python -m muv_voice.gui --lang en` 或 `start_voice_gui_en.cmd` 显式指定。
 - `muv_voice` 的 CRSA 解密、FPD 解析、VM/XML 映射核心均为 Python 标准库代码，GUI 使用 tkinter。核心代码理论上可移植，但本项目目前没有 Linux/macOS 启动脚本，也没有在那些系统上做过 GUI 部署验证，不应把 Linux 写成当前支持环境。
 - 公开仓库包含 rUGP/CRSA 所需的 `tools/AgeReVerse_rUGP/` 最小解析器子集及 MIT 许可证；FPD 解析在自有的 `muv_voice/fpd.py` 中，不依赖 AgeReVerse。十部作品首次运行都需要按第 4 步准备 Windows `vgmstream-cli.exe`；rUGP 四作额外需要由使用者自行准备的 `oor-extractor.exe`，FPD 六作不需要 `oor-extractor.exe`，但需要自己的 `obb/pack.bin` 与对应 exe，其中 FCD 带额外加密层的作品还需同作 DLL。
 - 早期研究曾使用 Linux ELF 版本的 `oor-extractor` 与 `vgmstream-cli`，这些旧二进制已从当前仓库移除，仅保留在 Git 历史中（本地研究目录 `tools/bin/` 也不提交）。当前 Windows 首次运行使用 `tools/decoders/win64/` 中的 `vgmstream-cli.exe`，以及仅 CRSA 需要的 `oor-extractor.exe`，也可用环境变量 `MUV_VOICE_VGMSTREAM`、`MUV_VOICE_OOR_EXTRACTOR` 指定位置。其中 `oor-extractor.exe` **不随本项目分发**，由使用者按下文“自行获取或编译 `oor-extractor.exe`”从上游获取或编译。因此“历史提取用过 Linux/WSL”不等于“当前工具必须在 Linux 运行”。
@@ -114,6 +114,7 @@ Total Eclipse、The Imperial Capital Burns 与 UNLIMITED TDA00–TDA03 的映射
 |---|---|---|
 | `muv_voice/`、`tests/`、`docs/` | 首次准备流程、CRSA/FPD 解析与索引核心、GUI、测试、公开说明 | 是 |
 | `start_voice_gui.cmd` | 标准 Windows GUI 启动器 | 是 |
+| `start_voice_gui_en.cmd` | 强制使用英文界面的 Windows GUI 启动器 | 是 |
 | `启动语音检索.cmd` | 中文名兼容入口，转调 `start_voice_gui.cmd` | 是 |
 | `tools/AgeReVerse_rUGP/` | AgeReVerse MIT 最小解析器子集、本地 schema/解析扩展与许可证 | 是 |
 | `tools/decoders/` | 本地解码器目录：`vgmstream-cli.exe`（十作均需）可随便携包附带并保留 `COPYING`；`oor-extractor.exe`（仅 rUGP 四作需）由使用者自行从上游获取或编译，不随本项目分发 | 否；当前被 `.gitignore` 排除 |
@@ -336,6 +337,8 @@ if ($missing.Count) { $missing; throw '工具链或游戏输入不完整' }
 .\start_voice_gui.cmd
 ```
 
+在中文系统上需要英文界面时，可运行 `.\start_voice_gui_en.cmd` 或 `python -m muv_voice.gui --lang en`。
+
 需要看控制台错误时可改用：
 
 ```powershell
@@ -414,7 +417,7 @@ GUI 是阻塞进程，不要在无桌面会话或 CI 中盲目启动。需要补
 - **KaramachiA217（项目发起者与维护者）**：发起并持续推进了本项调查，完成了早期工具检索、TOC/OOR 实验、公开求助、多轮映射试错，以及最终本地结构映射工作台与公开说明的整理。公开仓库建立在这一长期工作的基础上。
 - **参与早期试听核对、问题反馈和独立讨论的测试者**：本地试听暴露了错误对齐、分支顺序错位、多人片段混入单一角色，以及相关性验证造成的虚假信心。这些失败直接促成了后来把“安全单人”“群体/多人”“未标注旁白”分开，并改用脚本级结构不变量作为验收依据。
 - **本地 Muv-Luv Voice Tools 工作的维护者与代码审查参与者**：本项目在本地完成了 VM schema 解析补丁、`.rio.ruo1` 覆盖层映射、ML 多卷与 MLA 第三卷键基址处理、多片段保留、同音频多处引用、`CVmSound` BGM/音效索引，以及 FPD v1/v2 索引、可执行文件密钥表、FCD 容器、TE/TM DLL 解密、XML 直接映射、SQLite 统一目录、查询与导出 GUI、回归测试及文档边界整理。自有源码采用 MIT 许可证，第三方历史声明单独保留。
-- **使用并反馈本地 GUI 的测试者**：关于筛选、缺失音频标记、导出目录和中文界面措辞的反馈，使工具更适合本地检索，同时也确保它不会把游戏素材打包进仓库或 Release。
+- **使用并反馈本地 GUI 的测试者**：关于筛选、缺失音频标记、导出目录和中英文界面措辞的反馈，使工具更适合本地检索，同时也确保它不会把游戏素材打包进仓库或 Release。
 
 ### 作品与权利持有人
 

@@ -103,7 +103,7 @@ The GUI browses a locally generated index across all ten titles by category, spe
 
 ### Current Runtime Is Windows
 
-- The verified and supported deployment path is **Windows 10/11**. `start_voice_gui.cmd` is the canonical Windows batch launcher; `启动语音检索.cmd` is kept as a Chinese-name compatibility wrapper that forwards to it. The launcher searches for `python.exe` / `pythonw.exe`, the `py` launcher, `%LOCALAPPDATA%`, and `%ProgramFiles%`.
+- The verified and supported deployment path is **Windows 10/11**. `start_voice_gui.cmd` is the canonical Windows batch launcher; `启动语音检索.cmd` is kept as a Chinese-name compatibility wrapper that forwards to it. The launcher searches for `python.exe` / `pythonw.exe`, the `py` launcher, `%LOCALAPPDATA%`, and `%ProgramFiles%`. The GUI is bilingual: it selects Chinese on Chinese Windows and English otherwise, and accepts explicit overrides through `MUV_VOICE_LANG=zh|en`, `python -m muv_voice.gui --lang en`, or `start_voice_gui_en.cmd`.
 - The CRSA decryption, FPD parsing, VM/XML mapping core, and GUI use only the Python standard library and tkinter. The core may be portable, but this project currently has no Linux/macOS launcher and has not validated GUI deployment on those systems. Linux must not be described as the current supported GUI environment.
 - The public repository includes the minimal `tools/AgeReVerse_rUGP/` subset and its MIT license for rUGP/CRSA. FPD parsing lives in the project-owned `muv_voice/fpd.py` and does not depend on AgeReVerse. All ten titles require Windows `vgmstream-cli.exe` prepared as described in step 4; the four rUGP titles additionally require a user-supplied `oor-extractor.exe`, while the six FPD titles need no `oor-extractor.exe` and use their own `obb/pack.bin`, executable, and DLL where the title's FCD layer requires one.
 - Early research used Linux ELF builds of `oor-extractor` and `vgmstream-cli`; those legacy binaries have been removed from the current repository and remain only in Git history (the local research directory `tools/bin/` is also not committed). First-run preparation on Windows uses `vgmstream-cli.exe` from `tools/decoders/win64/` for all titles, plus `oor-extractor.exe` only for rUGP/CRSA. Paths may be set through `MUV_VOICE_VGMSTREAM` and `MUV_VOICE_OOR_EXTRACTOR`. `oor-extractor.exe` is **not redistributed by this project**; users obtain or build it themselves from upstream as described in "Obtain or build `oor-extractor.exe` yourself" below. "The historical extraction used Linux/WSL" does not mean "the current tool requires Linux".
@@ -114,6 +114,7 @@ The GUI browses a locally generated index across all ten titles by category, spe
 |---|---|---|
 | `muv_voice/`, `tests/`, `docs/` | first-run preparation, CRSA/FPD parsing and index core, GUI, tests, public notes | Yes |
 | `start_voice_gui.cmd` | Canonical Windows GUI launcher | Yes |
+| `start_voice_gui_en.cmd` | Windows GUI launcher with the English interface forced | Yes |
 | `启动语音检索.cmd` | Chinese-name compatibility wrapper that calls `start_voice_gui.cmd` | Yes |
 | `tools/AgeReVerse_rUGP/` | minimal AgeReVerse MIT parser subset, local schema/parser extensions, and license | Yes |
 | `tools/decoders/` | local decoder directory: `vgmstream-cli.exe` (all ten titles) may ship with `COPYING`; `oor-extractor.exe` (rUGP four titles only) is obtained or built by the user and is not redistributed by this project | No; currently ignored |
@@ -336,6 +337,8 @@ On a desktop session, the user can double-click `start_voice_gui.cmd` (or the Ch
 .\start_voice_gui.cmd
 ```
 
+Use `.\start_voice_gui_en.cmd` or `python -m muv_voice.gui --lang en` to force the English interface on a Chinese-language system.
+
 For visible console errors, use:
 
 ```powershell
@@ -414,7 +417,7 @@ This project would not have been possible without years of public reverse-engine
 - **KaramachiA217 (project maintainer and original researcher)**: initiated the investigation, carried out the early tool search, TOC/OOR experiments, public help request, iterative mapping attempts, and final local structural-mapping and workbench consolidation. The public repository exists because of that sustained work.
 - **Early listening-check and validation participants**: local listening tests exposed wrong alignments, branch-order mistakes, mixed-speaker clips, and false confidence from statistical correlation. Those failures directly motivated the per-script structural invariant and the separation of safe-single, group, and untagged voice categories.
 - **Maintainers and contributors to the local Muv-Luv Voice Tools work**: the parser extension, overlay mapping, multi-clip handling, asset-to-volume ownership fix, `CVmSound` indexing, FPD v1/v2 index, PE key, FCD, TE/TM DLL, and XML mapping support, audit scripts, SQLite catalog, search/export GUI, regression tests, and documentation cleanup were developed and checked in this workspace. The project-owned code is released under MIT; historical third-party notices are preserved separately.
-- **Users and testers of the local GUI**: feedback on filtering, missing-audio reporting, export packaging, and Chinese display wording helped keep the workbench usable without turning it into a distributor of game material.
+- **Users and testers of the local GUI**: feedback on filtering, missing-audio reporting, export packaging, and bilingual display wording helped keep the workbench usable without turning it into a distributor of game material.
 
 ### Game creators and rights holders
 

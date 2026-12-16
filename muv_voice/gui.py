@@ -1,12 +1,16 @@
 from __future__ import annotations
 
+import argparse
 import ctypes
+import locale
 import os
 import queue
+import sys
 import threading
 import traceback
 from copy import deepcopy
 from pathlib import Path
+from typing import Any, Sequence
 import tkinter as tk
 from tkinter import font as tkfont
 from tkinter import messagebox, ttk
@@ -15,6 +19,217 @@ try:
     from . import core
 except ImportError:
     import core  # type: ignore
+
+
+_LANGUAGE = "zh"
+
+EN_TRANSLATIONS = {
+    "全部音频": "All audio",
+    "单人语音": "Single voice",
+    "群体语音": "Group voice",
+    "旁白 / 未标注": "Narration / untagged",
+    "无音频占位": "Audio-less placeholder",
+    "音效": "Sound effects",
+    "其他音频": "Other audio",
+    "脚本附属": "Script suffix",
+    "未引用立体声": "Unreferenced stereo",
+    "未引用单声道": "Unreferenced mono",
+    "缺失音频": "Missing audio",
+    "旁白": "Narration",
+    "未引用·立体声": "Unref. stereo",
+    "未引用·单声道": "Unref. mono",
+    "缺失": "Missing",
+    "单说话人标签": "Single speaker label",
+    "未标注": "Untagged",
+    "群体标签 · 单片段": "Group label · single clip",
+    "多标签按片段拆分": "Multi-speaker, split by clip",
+    "同说话人 · 多片段": "Same speaker · multiple clips",
+    "多人未拆分": "Unresolved multi-speaker",
+    "显式说话人": "Explicit speaker",
+    "语音 ID 人物": "Voice-ID character",
+    "占位符 · 语音 ID 人物": "Placeholder · voice-ID character",
+    "跨人物共享冲突": "Shared-speaker conflict",
+    "剧情顺序": "Story order",
+    "时长从长到短": "Duration: long to short",
+    "时长从短到长": "Duration: short to long",
+    "WAV 文件名": "WAV filename",
+    "导出当前筛选": "Export current results",
+    "当前筛选 {count:,} 条": "{count:,} items in current filter",
+    "目标目录：local/exports": "Destination: local/exports",
+    "按角色与类别分目录": "Organize by speaker and category",
+    "仅导出安全单人语音": "Export safe single-speaker voices only",
+    "音频写入方式": "Audio file handling",
+    "硬链接（同盘不额外占用空间）": "Hard link (no extra space on same drive)",
+    "复制 WAV（可独立移动）": "Copy WAV files (portable)",
+    "取消": "Cancel",
+    "导出": "Export",
+    "Muv-Luv 语音地图": "Muv-Luv Voice Atlas",
+    "数据库不存在，正在检查游戏文件并准备音频...": "Database not found. Checking game files and preparing audio...",
+    "导出目录": "Open exports",
+    "↻ 重建索引": "↻ Rebuild index",
+    "作品": "Titles",
+    "类别": "Category",
+    "角色": "Speaker",
+    "仅安全单人": "Safe single-speaker only",
+    "搜索": "Search",
+    "排序": "Sort",
+    "清空筛选": "Clear filters",
+    "上一页": "Previous",
+    "下一页": "Next",
+    "时长": "Duration",
+    "脚本位置": "Script location",
+    "台词 / 场景": "Dialogue / scene",
+    "没有匹配项": "No matching items",
+    "未选择记录": "No item selected",
+    "▶ 试听": "▶ Play",
+    "■ 停止": "■ Stop",
+    "打开目录": "Open folder",
+    "原始标签": "Raw label",
+    "归一角色": "Canonical speaker",
+    "归因": "Attribution",
+    "声轨": "Tracks",
+    "声道": "Channels",
+    "引用": "References",
+    "位置": "Location",
+    "台词": "Dialogue",
+    "结构": "Structure",
+    "就绪": "Ready",
+    "全部角色": "All speakers",
+    "当前范围共 {total:,} 条索引记录\n角色 {count:,} 个": "{total:,} indexed items in current scope\n{count:,} speakers",
+    "共 {total:,} 条": "{total:,} items",
+    "{page} / {pages} 页 · 每页 {size} 条 · 双击试听": "Page {page} / {pages} · {size} per page · double-click to play",
+    "导出当前筛选 ({total:,})": "Export current results ({total:,})",
+    "显示 {shown:,} / {total:,} 条": "Showing {shown:,} / {total:,}",
+    "没有可显示的记录": "No record to display",
+    " · 缺失": " · missing",
+    "无音频：2 字节 CRio 占位资源": "No audio: 2-byte CRio placeholder",
+    "  [文件缺失]": "  [file missing]",
+    "单声道": "Mono",
+    "立体声": "Stereo",
+    "日本語": "Japanese",
+    "中文": "Chinese",
+    "备注": "Note",
+    "脚本未给此语音提供独立台词；原文中没有可映射的文本字段，不是解析遗漏。": "The script provides no independent dialogue for this voice clip; there is no text field to map, and this is not a parsing failure.",
+    "无台词文本": "No dialogue text",
+    "音频资产": "Audio asset",
+    "路径:": "Path:",
+    "状态:": "Status:",
+    "存在": "Present",
+    "引用: 语音 {voice} · BGM {bgm} · 音效 {sfx} · 其他 {other}": "References: voice {voice} · BGM {bgm} · SFX {sfx} · other {other}",
+    "同音频其他引用": "Other references to this audio",
+    "没有其他引用": "No other references",
+    "该记录是无音频占位，不包含可播放语音": "This is an audio-less placeholder with no playable voice",
+    "音频文件缺失": "Audio file is missing",
+    "音频文件不存在": "Audio file does not exist",
+    "当前平台不支持内置试听": "Built-in playback is not supported on this platform",
+    "试听：{wav} · {speaker}": "Playing: {wav} · {speaker}",
+    "试听失败：{error}": "Playback failed: {error}",
+    "已停止试听": "Playback stopped",
+    "该记录没有音频文件目录": "This item has no audio folder",
+    "文件目录不存在": "Folder does not exist",
+    "无法打开目录：{error}": "Cannot open folder: {error}",
+    "当前筛选没有可导出的记录。": "No records match the current filters.",
+    "正在导出当前筛选...": "Exporting current results...",
+    "重建索引": "Rebuild index",
+    "缺少扫描缓存或 WAV 时会先进行本地扫描与解码，然后重新生成数据库。已有导出不会被修改。": "If scan caches or WAV files are missing, the tool scans and decodes locally before rebuilding the database. Existing exports are not changed.",
+    "正在准备音频并重建索引...": "Preparing audio and rebuilding index...",
+    "操作失败": "Operation failed",
+    "已导出 {items:,} 条 · {wavs:,} 个 WAV": "Exported {items:,} items · {wavs:,} WAV files",
+    "已导出 {items:,} 条映射记录，音频文件 {wavs:,} 个。\n\n{out}": "Exported {items:,} mapping records and {wavs:,} audio files.\n\n{out}",
+    "导出完成": "Export complete",
+    "打开导出目录？": "Open the export folder?",
+    "准备完成": "Preparation complete",
+    "本地准备与索引生成已完成。\n脚本错误 {errors} · 不变量失败 {invariants} · 未解析资源 {unresolved}": "Local preparation and index generation are complete.\nScript errors {errors} · Invariant failures {invariants} · Unresolved resources {unresolved}",
+    "错误：{error}": "Error: {error}",
+    "{count} 部作品 · {clips:,} 条语音": "{count} titles · {clips:,} voice clips",
+    " · 构建 {built_at}": " · built {built_at}",
+    "{name}  · {safe:,} 条单人": "{name}  · {safe:,} safe single",
+    "{name}  · {total:,} 条": "{name}  · {total:,} total",
+    "{count} 次": "{count} uses",
+    " · 其他 {count}": " · other {count}",
+    "脚本未提供独立台词": "No independent script dialogue",
+}
+
+
+def normalize_language(value: str | None) -> str:
+    text = (value or "").strip().lower().replace("_", "-")
+    if text in {"zh", "zh-cn", "zh-tw", "cn", "chinese"}:
+        return "zh"
+    if text in {"en", "en-us", "en-gb", "english"}:
+        return "en"
+    raise ValueError(f"unsupported GUI language: {value!r}")
+
+
+def set_language(value: str) -> None:
+    global _LANGUAGE
+    _LANGUAGE = normalize_language(value)
+
+
+def current_language() -> str:
+    return _LANGUAGE
+
+
+def tr(text: str) -> str:
+    return EN_TRANSLATIONS.get(text, text) if _LANGUAGE == "en" else text
+
+
+def trf(template: str, **values: Any) -> str:
+    return tr(template).format(**values)
+
+
+def _detect_language() -> str:
+    override = os.environ.get("MUV_VOICE_LANG")
+    if override:
+        try:
+            return normalize_language(override)
+        except ValueError:
+            pass
+    if os.name == "nt":
+        try:
+            lang_id = int(ctypes.windll.kernel32.GetUserDefaultUILanguage())
+            if (lang_id & 0x3FF) == 0x04:
+                return "zh"
+            return "en"
+        except Exception:
+            pass
+    try:
+        locale_name = (locale.getlocale()[0] or "").lower()
+        if locale_name.startswith("zh"):
+            return "zh"
+    except Exception:
+        pass
+    return "en"
+
+
+def _display_context_label(label: str) -> str:
+    if not label:
+        return ""
+    if _LANGUAGE != "en":
+        return label
+    replacements = (
+        (" · 命令 ", " · command "),
+        (" · 片段 ", " · clip "),
+        (core.VOICE_NO_TEXT_NOTE, tr(core.VOICE_NO_TEXT_NOTE)),
+        (
+            "2 字节 CRio 占位（无音频）",
+            "2-byte CRio placeholder (no audio)",
+        ),
+        (
+            "未被已解析脚本引用 · 立体声（BGM/音效候选）",
+            "Unreferenced by parsed scripts · stereo (BGM/SFX candidate)",
+        ),
+        (
+            "未被已解析脚本引用 · 单声道（语音/音效候选）",
+            "Unreferenced by parsed scripts · mono (voice/SFX candidate)",
+        ),
+        (
+            "音频流存在于偏移表，但 WAV 解码文件缺失",
+            "Stream exists in offset map, but decoded WAV is missing",
+        ),
+    )
+    for source, target in replacements:
+        label = label.replace(source, target)
+    return label
 
 
 COLORS = {
@@ -72,6 +287,10 @@ ATTRIBUTION_LABELS = {
     "split_by_speaker": "多标签按片段拆分",
     "same_speaker_multi_clip": "同说话人 · 多片段",
     "multi_speaker_unresolved": "多人未拆分",
+    "explicit": "显式说话人",
+    "voice_id_character": "语音 ID 人物",
+    "placeholder_voice_id": "占位符 · 语音 ID 人物",
+    "shared_conflict": "跨人物共享冲突",
 }
 
 SORT_OPTIONS = {
@@ -135,7 +354,7 @@ class ExportDialog(tk.Toplevel):
         fonts: dict[str, tkfont.Font],
     ) -> None:
         super().__init__(parent)
-        self.title("导出当前筛选")
+        self.title(tr("导出当前筛选"))
         self.configure(bg=COLORS["surface"])
         self.resizable(False, False)
         self.transient(parent)
@@ -149,7 +368,7 @@ class ExportDialog(tk.Toplevel):
         body.pack(fill="both", expand=True)
         tk.Label(
             body,
-            text=f"当前筛选 {count:,} 条",
+            text=trf("当前筛选 {count:,} 条", count=count),
             bg=COLORS["surface"],
             fg=COLORS["text"],
             font=fonts["section"],
@@ -157,7 +376,7 @@ class ExportDialog(tk.Toplevel):
         ).pack(fill="x")
         tk.Label(
             body,
-            text="目标目录：local/exports",
+            text=tr("目标目录：local/exports"),
             bg=COLORS["surface"],
             fg=COLORS["muted"],
             font=fonts["small"],
@@ -166,20 +385,20 @@ class ExportDialog(tk.Toplevel):
 
         ttk.Checkbutton(
             body,
-            text="按角色与类别分目录",
+            text=tr("按角色与类别分目录"),
             variable=self.organize_var,
             style="White.TCheckbutton",
         ).pack(anchor="w", pady=3)
         ttk.Checkbutton(
             body,
-            text="仅导出安全单人语音",
+            text=tr("仅导出安全单人语音"),
             variable=self.safe_var,
             style="White.TCheckbutton",
         ).pack(anchor="w", pady=3)
 
         tk.Label(
             body,
-            text="音频写入方式",
+            text=tr("音频写入方式"),
             bg=COLORS["surface"],
             fg=COLORS["muted"],
             font=fonts["small_bold"],
@@ -187,14 +406,14 @@ class ExportDialog(tk.Toplevel):
         ).pack(fill="x", pady=(12, 4))
         ttk.Radiobutton(
             body,
-            text="硬链接（同盘不额外占用空间）",
+            text=tr("硬链接（同盘不额外占用空间）"),
             variable=self.link_var,
             value="hardlink",
             style="White.TRadiobutton",
         ).pack(anchor="w", pady=2)
         ttk.Radiobutton(
             body,
-            text="复制 WAV（可独立移动）",
+            text=tr("复制 WAV（可独立移动）"),
             variable=self.link_var,
             value="copy",
             style="White.TRadiobutton",
@@ -203,10 +422,16 @@ class ExportDialog(tk.Toplevel):
         buttons = tk.Frame(body, bg=COLORS["surface"])
         buttons.pack(fill="x", pady=(18, 0))
         ttk.Button(
-            buttons, text="取消", command=self.destroy, style="Secondary.TButton"
+            buttons,
+            text=tr("取消"),
+            command=self.destroy,
+            style="Secondary.TButton",
         ).pack(side="right")
         ttk.Button(
-            buttons, text="导出", command=self._confirm, style="Primary.TButton"
+            buttons,
+            text=tr("导出"),
+            command=self._confirm,
+            style="Primary.TButton",
         ).pack(side="right", padx=(0, 8))
         self.bind("<Escape>", lambda _event: self.destroy())
         self.bind("<Return>", lambda _event: self._confirm())
@@ -230,7 +455,7 @@ class ExportDialog(tk.Toplevel):
 class VoiceAtlasApp:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
-        self.root.title("Muv-Luv 语音地图")
+        self.root.title(tr("Muv-Luv 语音地图"))
         self.root.geometry("1400x860")
         self.root.minsize(1150, 720)
         self.root.configure(bg=COLORS["bg"])
@@ -269,7 +494,7 @@ class VoiceAtlasApp:
             self._load_meta_and_filters()
             self.refresh_page(reset=True)
         else:
-            self._set_status("数据库不存在，正在检查游戏文件并准备音频...")
+            self._set_status(tr("数据库不存在，正在检查游戏文件并准备音频..."))
             self.root.after(250, lambda: self._start_rebuild(confirm=False))
 
     def _configure_fonts(self) -> None:
@@ -525,7 +750,7 @@ class VoiceAtlasApp:
         title_box.grid(row=0, column=0, sticky="w", padx=(20, 12), pady=10)
         tk.Label(
             title_box,
-            text="Muv-Luv 语音地图",
+            text=tr("Muv-Luv 语音地图"),
             bg=COLORS["header"],
             fg="#FFFFFF",
             font=self.fonts["title"],
@@ -543,14 +768,14 @@ class VoiceAtlasApp:
         action_box.grid(row=0, column=2, sticky="e", padx=(8, 16), pady=12)
         self.open_export_button = ttk.Button(
             action_box,
-            text="导出目录",
+            text=tr("导出目录"),
             style="Header.TButton",
             command=self._open_export_root,
         )
         self.open_export_button.pack(side="left", padx=(0, 8))
         self.rebuild_button = ttk.Button(
             action_box,
-            text="↻ 重建索引",
+            text=tr("↻ 重建索引"),
             style="Header.TButton",
             command=lambda: self._start_rebuild(confirm=True),
         )
@@ -568,7 +793,7 @@ class VoiceAtlasApp:
 
         tk.Label(
             content,
-            text="作品",
+            text=tr("作品"),
             bg=COLORS["sidebar"],
             fg=COLORS["muted"],
             font=self.fonts["small_bold"],
@@ -592,7 +817,7 @@ class VoiceAtlasApp:
         self._sidebar_gap(content, 14)
         tk.Label(
             content,
-            text="类别",
+            text=tr("类别"),
             bg=COLORS["sidebar"],
             fg=COLORS["muted"],
             font=self.fonts["small_bold"],
@@ -611,7 +836,7 @@ class VoiceAtlasApp:
         self._sidebar_gap(content, 14)
         tk.Label(
             content,
-            text="角色",
+            text=tr("角色"),
             bg=COLORS["sidebar"],
             fg=COLORS["muted"],
             font=self.fonts["small_bold"],
@@ -630,7 +855,7 @@ class VoiceAtlasApp:
         self.safe_var = tk.BooleanVar(value=False)
         ttk.Checkbutton(
             content,
-            text="仅安全单人",
+            text=tr("仅安全单人"),
             variable=self.safe_var,
             style="Sidebar.TCheckbutton",
             command=self._on_filter_changed,
@@ -639,7 +864,7 @@ class VoiceAtlasApp:
         self._sidebar_gap(content, 14)
         tk.Label(
             content,
-            text="搜索",
+            text=tr("搜索"),
             bg=COLORS["sidebar"],
             fg=COLORS["muted"],
             font=self.fonts["small_bold"],
@@ -666,17 +891,17 @@ class VoiceAtlasApp:
         self._sidebar_gap(content, 14)
         tk.Label(
             content,
-            text="排序",
+            text=tr("排序"),
             bg=COLORS["sidebar"],
             fg=COLORS["muted"],
             font=self.fonts["small_bold"],
             anchor="w",
         ).pack(fill="x", pady=(0, 5))
-        self.sort_var = tk.StringVar(value="剧情顺序")
+        self.sort_var = tk.StringVar(value=tr("剧情顺序"))
         self.sort_combo = ttk.Combobox(
             content,
             textvariable=self.sort_var,
-            values=list(SORT_OPTIONS),
+            values=[tr(option) for option in SORT_OPTIONS],
             state="readonly",
             style="Atlas.TCombobox",
             width=26,
@@ -685,7 +910,7 @@ class VoiceAtlasApp:
 
         reset_button = ttk.Button(
             content,
-            text="清空筛选",
+            text=tr("清空筛选"),
             style="Secondary.TButton",
             command=self._reset_filters,
         )
@@ -725,7 +950,7 @@ class VoiceAtlasApp:
         page_controls.grid(row=0, column=1, sticky="e")
         self.prev_button = ttk.Button(
             page_controls,
-            text="上一页",
+            text=tr("上一页"),
             style="Small.TButton",
             command=self._previous_page,
         )
@@ -741,7 +966,7 @@ class VoiceAtlasApp:
         ).pack(side="left", padx=5)
         self.next_button = ttk.Button(
             page_controls,
-            text="下一页",
+            text=tr("下一页"),
             style="Small.TButton",
             command=self._next_page,
         )
@@ -776,12 +1001,12 @@ class VoiceAtlasApp:
             selectmode="browse",
         )
         headings = {
-            "game": "作品",
-            "category": "类别",
-            "speaker": "角色",
-            "duration": "时长",
-            "place": "脚本位置",
-            "text": "台词 / 场景",
+            "game": tr("作品"),
+            "category": tr("类别"),
+            "speaker": tr("角色"),
+            "duration": tr("时长"),
+            "place": tr("脚本位置"),
+            "text": tr("台词 / 场景"),
             "wav": "WAV",
         }
         widths = {
@@ -821,7 +1046,7 @@ class VoiceAtlasApp:
 
         self.empty_label = tk.Label(
             table_frame,
-            text="没有匹配项",
+            text=tr("没有匹配项"),
             bg=COLORS["surface"],
             fg=COLORS["muted"],
             font=self.fonts["section"],
@@ -851,7 +1076,7 @@ class VoiceAtlasApp:
         heading = tk.Frame(content, bg=COLORS["surface"])
         heading.grid(row=0, column=0, sticky="ew")
         heading.grid_columnconfigure(0, weight=1)
-        self.detail_name_var = tk.StringVar(value="未选择记录")
+        self.detail_name_var = tk.StringVar(value=tr("未选择记录"))
         tk.Label(
             heading,
             textvariable=self.detail_name_var,
@@ -891,21 +1116,21 @@ class VoiceAtlasApp:
         play_row.grid(row=0, column=0, sticky="ew")
         self.play_button = ttk.Button(
             play_row,
-            text="▶ 试听",
+            text=tr("▶ 试听"),
             style="Primary.TButton",
             command=self._play_selected,
         )
         self.play_button.pack(side="left")
         self.stop_button = ttk.Button(
             play_row,
-            text="■ 停止",
+            text=tr("■ 停止"),
             style="Secondary.TButton",
             command=self._stop_playback,
         )
         self.stop_button.pack(side="left", padx=(7, 0))
         self.folder_button = ttk.Button(
             play_row,
-            text="打开目录",
+            text=tr("打开目录"),
             style="Secondary.TButton",
             command=self._open_selected_folder,
         )
@@ -931,7 +1156,7 @@ class VoiceAtlasApp:
         for label_text, key, row, column, span in fields:
             tk.Label(
                 meta,
-                text=label_text,
+                text=tr(label_text),
                 bg=COLORS["surface"],
                 fg=COLORS["muted"],
                 font=self.fonts["small"],
@@ -961,13 +1186,13 @@ class VoiceAtlasApp:
         notebook.grid(row=2, column=0, sticky="nsew")
         controls.grid_rowconfigure(2, weight=1)
 
-        self.detail_text = self._make_text_tab(notebook, "台词")
-        self.detail_refs = self._make_text_tab(notebook, "引用")
-        self.detail_structure = self._make_text_tab(notebook, "结构")
+        self.detail_text = self._make_text_tab(notebook, tr("台词"))
+        self.detail_refs = self._make_text_tab(notebook, tr("引用"))
+        self.detail_structure = self._make_text_tab(notebook, tr("结构"))
 
         self.export_button = ttk.Button(
             content,
-            text="导出当前筛选",
+            text=tr("导出当前筛选"),
             style="Primary.TButton",
             command=self._open_export_dialog,
         )
@@ -1020,7 +1245,7 @@ class VoiceAtlasApp:
         bar.grid(row=2, column=0, columnspan=3, sticky="ew")
         bar.grid_propagate(False)
         bar.grid_columnconfigure(0, weight=1)
-        self.status_var = tk.StringVar(value="就绪")
+        self.status_var = tk.StringVar(value=tr("就绪"))
         tk.Label(
             bar,
             textvariable=self.status_var,
@@ -1067,8 +1292,16 @@ class VoiceAtlasApp:
         )
         built_at = str(self.meta.get("built_at") or "")[:16].replace("T", " ")
         if games:
-            summary = f"{len(games)} 部作品 · {total_voice_clips:,} 条语音"
-            suffix = f" · 构建 {built_at}" if built_at else ""
+            summary = trf(
+                "{count} 部作品 · {clips:,} 条语音",
+                count=len(games),
+                clips=total_voice_clips,
+            )
+            suffix = (
+                trf(" · 构建 {built_at}", built_at=built_at)
+                if built_at
+                else ""
+            )
             self.header_meta_var.set(summary + suffix)
         else:
             self.header_meta_var.set("")
@@ -1096,7 +1329,7 @@ class VoiceAtlasApp:
         category_values: list[str] = []
         for category_id in UI_CATEGORY_ORDER:
             count = total_items if category_id == "all" else counts.get(category_id, 0)
-            display = f"{CATEGORY_LABELS[category_id]}  ({count:,})"
+            display = f"{tr(CATEGORY_LABELS[category_id])}  ({count:,})"
             category_values.append(display)
             self._category_display_to_id[display] = category_id
             self._category_id_to_display[category_id] = display
@@ -1108,7 +1341,7 @@ class VoiceAtlasApp:
         )
         self._character_display_to_name.clear()
         self._character_name_to_display.clear()
-        all_display = "全部角色"
+        all_display = tr("全部角色")
         character_values = [all_display]
         self._character_display_to_name[all_display] = None
         for entry in self.filter_data.get("characters", []):
@@ -1116,9 +1349,17 @@ class VoiceAtlasApp:
             safe_count = int(entry.get("safe_count") or 0)
             total_count = int(entry.get("total_count") or 0)
             if safe_count:
-                display = f"{name}  · {safe_count:,} 条单人"
+                display = trf(
+                    "{name}  · {safe:,} 条单人",
+                    name=name,
+                    safe=safe_count,
+                )
             else:
-                display = f"{name}  · {total_count:,} 条"
+                display = trf(
+                    "{name}  · {total:,} 条",
+                    name=name,
+                    total=total_count,
+                )
             character_values.append(display)
             self._character_display_to_name[display] = name
             self._character_name_to_display[name] = display
@@ -1128,7 +1369,11 @@ class VoiceAtlasApp:
         else:
             self.character_var.set(all_display)
         self.sidebar_total_var.set(
-            f"当前范围共 {total_items:,} 条索引记录\n角色 {max(0, len(character_values) - 1):,} 个"
+            trf(
+                "当前范围共 {total:,} 条索引记录\n角色 {count:,} 个",
+                total=total_items,
+                count=max(0, len(character_values) - 1),
+            )
         )
 
     def _current_filters(self) -> dict:
@@ -1144,6 +1389,13 @@ class VoiceAtlasApp:
         if speaker:
             filters["speakers"] = [speaker]
         return filters
+
+    def _current_sort_key(self) -> str:
+        label = self.sort_var.get()
+        for option, sort_key in SORT_OPTIONS.items():
+            if tr(option) == label:
+                return sort_key
+        return "default"
 
     def _on_games_changed(self) -> None:
         if not self._selected_games():
@@ -1174,10 +1426,10 @@ class VoiceAtlasApp:
             variable.set(True)
         self.safe_var.set(False)
         self.search_var.set("")
-        self.sort_var.set("剧情顺序")
+        self.sort_var.set(tr("剧情顺序"))
         self._refresh_filter_options()
         self.category_var.set(self._category_id_to_display.get("all", ""))
-        self.character_var.set("全部角色")
+        self.character_var.set(tr("全部角色"))
         self.refresh_page(reset=True)
 
     def refresh_page(self, *, reset: bool = False) -> None:
@@ -1185,7 +1437,7 @@ class VoiceAtlasApp:
             return
         if reset:
             self.offset = 0
-        sort_key = SORT_OPTIONS.get(self.sort_var.get(), "default")
+        sort_key = self._current_sort_key()
         filters = self._current_filters()
         try:
             result = core.query_catalog(
@@ -1225,7 +1477,9 @@ class VoiceAtlasApp:
                 tags.append("untagged")
             elif category == "missing" or not item.get("exists", False):
                 tags.append("missing")
-            preview = item.get("text_primary") or item.get("context_label") or ""
+            preview = item.get("text_primary") or _display_context_label(
+                item.get("context_label") or ""
+            )
             if not item.get("text_primary") and " · " in preview:
                 preview = preview.split(" · ", 1)[1]
             text = preview.replace("\n", " / ")
@@ -1237,7 +1491,7 @@ class VoiceAtlasApp:
                 iid=item_id,
                 values=(
                     str(item.get("game_id") or "").upper(),
-                    CATEGORY_TABLE_LABELS.get(category, category),
+                    tr(CATEGORY_TABLE_LABELS.get(category, category)),
                     item.get("canonical_speaker") or "-",
                     _format_duration(item.get("duration_ms")),
                     f"{item.get('script_volume') or '-'} @ {int(item.get('script_offset') or 0):#x}"
@@ -1250,17 +1504,22 @@ class VoiceAtlasApp:
             )
         pages = max(1, (total + self.page_size - 1) // self.page_size)
         page = self.offset // self.page_size + 1
-        self.result_summary_var.set(f"共 {total:,} 条")
+        self.result_summary_var.set(trf("共 {total:,} 条", total=total))
         self.page_var.set(f"{page} / {pages}")
         self.column_hint_var.set(
-            f"{page} / {pages} 页 · 每页 {self.page_size} 条 · 双击试听"
+            trf(
+                "{page} / {pages} 页 · 每页 {size} 条 · 双击试听",
+                page=page,
+                pages=pages,
+                size=self.page_size,
+            )
         )
         self.prev_button.configure(state="normal" if self.offset > 0 else "disabled")
         self.next_button.configure(
             state="normal" if self.offset + self.page_size < total else "disabled"
         )
         self.export_button.configure(
-            text=f"导出当前筛选 ({total:,})",
+            text=trf("导出当前筛选 ({total:,})", total=total),
             state="normal" if total and not self.busy else "disabled",
         )
         if total == 0:
@@ -1274,7 +1533,13 @@ class VoiceAtlasApp:
             self.tree.focus(target)
             self.tree.see(target)
             self._load_detail(target)
-        self._set_status(f"显示 {len(self.items_by_id):,} / {total:,} 条")
+        self._set_status(
+            trf(
+                "显示 {shown:,} / {total:,} 条",
+                shown=len(self.items_by_id),
+                total=total,
+            )
+        )
 
     def _selected_item_id(self) -> str | None:
         selection = self.tree.selection()
@@ -1296,12 +1561,12 @@ class VoiceAtlasApp:
     def _render_detail(self, detail: dict | None) -> None:
         self.current_detail = detail
         if detail is None:
-            self.detail_name_var.set("未选择记录")
+            self.detail_name_var.set(tr("未选择记录"))
             self.detail_badge.configure(text="")
             self.detail_path_var.set("")
             for variable in self.detail_meta_vars.values():
                 variable.set("-")
-            self._set_text(self.detail_text, "没有可显示的记录")
+            self._set_text(self.detail_text, tr("没有可显示的记录"))
             self._set_text(self.detail_refs, "")
             self._set_text(self.detail_structure, "")
             self.play_button.configure(state="disabled")
@@ -1313,11 +1578,12 @@ class VoiceAtlasApp:
         exists = bool(detail.get("exists"))
         is_placeholder = category == "voice_placeholder"
         self.detail_name_var.set(
-            detail.get("wav_name") or ("无音频占位" if is_placeholder else "-")
+            detail.get("wav_name")
+            or (tr("无音频占位") if is_placeholder else "-")
         )
-        badge_text = CATEGORY_TABLE_LABELS.get(category, category)
+        badge_text = tr(CATEGORY_TABLE_LABELS.get(category, category))
         if not exists and not is_placeholder:
-            badge_text += " · 缺失"
+            badge_text += tr(" · 缺失")
         self.detail_badge.configure(
             text=badge_text,
             bg=COLORS["accent_soft"] if exists else "#F8E0E0",
@@ -1325,9 +1591,9 @@ class VoiceAtlasApp:
         )
         path_text = detail.get("wav_path") or ""
         if is_placeholder:
-            path_text = "无音频：2 字节 CRio 占位资源"
+            path_text = tr("无音频：2 字节 CRio 占位资源")
         elif not exists:
-            path_text += "  [文件缺失]"
+            path_text += tr("  [文件缺失]")
         self.detail_path_var.set(path_text)
         game_title = core.PROFILES.get(detail.get("game_id", ""), None)
         canonical = detail.get("canonical_speakers") or []
@@ -1335,11 +1601,16 @@ class VoiceAtlasApp:
         asset = detail.get("asset") or {}
         total_usage = int(asset.get("total_usage_count") or 0)
         self.detail_meta_vars["game"].set(game_title.title if game_title else detail.get("game_id", "-"))
-        self.detail_meta_vars["category"].set(CATEGORY_LABELS.get(category, category))
+        self.detail_meta_vars["category"].set(tr(CATEGORY_LABELS.get(category, category)))
         self.detail_meta_vars["speaker"].set(detail.get("speaker_label") or "-")
         self.detail_meta_vars["canonical"].set(" / ".join(canonical) or "-")
         self.detail_meta_vars["attribution"].set(
-            ATTRIBUTION_LABELS.get(detail.get("attribution", ""), detail.get("attribution") or "-")
+            tr(
+                ATTRIBUTION_LABELS.get(
+                    detail.get("attribution", ""),
+                    detail.get("attribution") or "-",
+                )
+            )
         )
         self.detail_meta_vars["tracks"].set(", ".join(str(item) for item in tracks) or "-")
         duration = detail.get("duration_ms")
@@ -1353,11 +1624,23 @@ class VoiceAtlasApp:
         self.detail_meta_vars["duration"].set(duration_text)
         channels = detail.get("channels")
         self.detail_meta_vars["channels"].set(
-            "单声道" if channels == 1 else "立体声" if channels == 2 else str(channels or "-")
+            tr("单声道")
+            if channels == 1
+            else tr("立体声")
+            if channels == 2
+            else str(channels or "-")
         )
-        self.detail_meta_vars["place"].set(detail.get("context_label") or "-")
+        self.detail_meta_vars["place"].set(
+            _display_context_label(detail.get("context_label") or "") or "-"
+        )
+        usage_text = trf("{count} 次", count=total_usage)
+        if detail.get("other_usage_count"):
+            usage_text += trf(
+                " · 其他 {count}",
+                count=detail.get("other_usage_count", 0),
+            )
         self.detail_meta_vars["usage"].set(
-            f"{total_usage} 次" + (f" · 其他 {detail.get('other_usage_count', 0)}" if detail.get("other_usage_count") else "")
+            usage_text
         )
 
         self.play_button.configure(state="normal" if exists else "disabled")
@@ -1378,9 +1661,9 @@ class VoiceAtlasApp:
         text_widget.configure(state="normal")
         text_widget.delete("1.0", "end")
         sections = (
-            ("日本語", detail.get("text_ja") or ""),
+            (tr("日本語"), detail.get("text_ja") or ""),
             ("English", detail.get("text_en") or ""),
-            ("中文", detail.get("text_zh") or ""),
+            (tr("中文"), detail.get("text_zh") or ""),
         )
         wrote = False
         for heading, value in sections:
@@ -1391,17 +1674,21 @@ class VoiceAtlasApp:
             text_widget.insert("end", value + "\n", "body")
         if not wrote:
             if detail.get("source_note"):
-                text_widget.insert("end", "备注\n", "heading")
+                text_widget.insert("end", tr("备注") + "\n", "heading")
                 text_widget.insert(
                     "end",
-                    "脚本未给此语音提供独立台词；原文中没有可映射的文本字段，"
-                    "不是解析遗漏。\n",
+                    tr(
+                        "脚本未给此语音提供独立台词；原文中没有可映射的文本字段，"
+                        "不是解析遗漏。"
+                    )
+                    + "\n",
                     "body",
                 )
             else:
                 text_widget.insert(
                     "end",
-                    detail.get("context_label") or "无台词文本",
+                    _display_context_label(detail.get("context_label") or "")
+                    or tr("无台词文本"),
                     "muted",
                 )
         text_widget.configure(state="disabled")
@@ -1410,40 +1697,50 @@ class VoiceAtlasApp:
         widget = self.detail_refs
         widget.configure(state="normal")
         widget.delete("1.0", "end")
-        widget.insert("end", "脚本位置\n", "heading")
-        widget.insert("end", (detail.get("context_label") or "-") + "\n", "body")
-        widget.insert("end", "音频资产\n", "heading")
+        widget.insert("end", tr("脚本位置") + "\n", "heading")
+        widget.insert(
+            "end",
+            (_display_context_label(detail.get("context_label") or "") or "-") + "\n",
+            "body",
+        )
+        widget.insert("end", tr("音频资产") + "\n", "heading")
         asset = detail.get("asset") or {}
         lines = [
             f"WAV: {detail.get('wav_name') or '-'}",
-            f"路径: {detail.get('wav_path') or '-'}",
-            f"状态: {'存在' if detail.get('exists') else '缺失'}",
+            f"{tr('路径:')} {detail.get('wav_path') or '-'}",
+            f"{tr('状态:')} {tr('存在') if detail.get('exists') else tr('缺失')}",
             f"Asset ID: {detail.get('asset_id') if detail.get('asset_id') is not None else '-'}",
         ]
         if asset:
             lines.append(
-                f"引用: 语音 {asset.get('voice_usage_count', 0)} · BGM {asset.get('bgm_usage_count', 0)} · "
-                f"音效 {asset.get('sfx_usage_count', 0)} · 其他 {asset.get('other_usage_count', 0)}"
+                trf(
+                    "引用: 语音 {voice} · BGM {bgm} · 音效 {sfx} · 其他 {other}",
+                    voice=asset.get("voice_usage_count", 0),
+                    bgm=asset.get("bgm_usage_count", 0),
+                    sfx=asset.get("sfx_usage_count", 0),
+                    other=asset.get("other_usage_count", 0),
+                )
             )
         widget.insert("end", "\n".join(lines) + "\n", "body")
         usages = detail.get("other_usages") or []
         if usages:
-            widget.insert("end", "同音频其他引用\n", "heading")
+            widget.insert("end", tr("同音频其他引用") + "\n", "heading")
             for usage in usages:
-                text = (usage.get("text_primary") or usage.get("context_label") or "").replace(
-                    "\n", " / "
-                )
+                text = (
+                    usage.get("text_primary")
+                    or _display_context_label(usage.get("context_label") or "")
+                ).replace("\n", " / ")
                 if len(text) > 110:
                     text = text[:109] + "…"
                 widget.insert(
                     "end",
-                    f"{CATEGORY_TABLE_LABELS.get(usage.get('category'), usage.get('category'))}"
+                    f"{tr(CATEGORY_TABLE_LABELS.get(usage.get('category'), usage.get('category')))}"
                     f" · {usage.get('script_volume') or '-'} @ "
                     f"{int(usage.get('script_offset') or 0):#x}\n{text}\n\n",
                     "body",
                 )
         else:
-            widget.insert("end", "没有其他引用\n", "muted")
+            widget.insert("end", tr("没有其他引用") + "\n", "muted")
         widget.configure(state="disabled")
 
     def _render_detail_structure(self, detail: dict) -> None:
@@ -1489,14 +1786,14 @@ class VoiceAtlasApp:
     def _play_selected(self) -> None:
         detail = self.current_detail
         if detail and detail.get("category") == "voice_placeholder":
-            self._set_status("该记录是无音频占位，不包含可播放语音")
+            self._set_status(tr("该记录是无音频占位，不包含可播放语音"))
             return
         if not detail or not detail.get("exists"):
-            self._set_status("音频文件缺失")
+            self._set_status(tr("音频文件缺失"))
             return
         source = core.ROOT / detail["wav_path"]
         if not source.is_file():
-            self._set_status("音频文件不存在")
+            self._set_status(tr("音频文件不存在"))
             return
         try:
             if os.name == "nt":
@@ -1505,11 +1802,18 @@ class VoiceAtlasApp:
                 flags = winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT
                 winsound.PlaySound(str(source), flags)
             else:
-                self._set_status("当前平台不支持内置试听")
+                self._set_status(tr("当前平台不支持内置试听"))
                 return
-            self._set_status(f"试听：{detail.get('wav_name')} · {detail.get('canonical_speaker') or detail.get('category')}")
+            self._set_status(
+                trf(
+                    "试听：{wav} · {speaker}",
+                    wav=detail.get("wav_name"),
+                    speaker=detail.get("canonical_speaker")
+                    or detail.get("category"),
+                )
+            )
         except Exception as error:
-            self._set_status(f"试听失败：{error}")
+            self._set_status(trf("试听失败：{error}", error=error))
 
     def _stop_playback(self) -> None:
         if os.name == "nt":
@@ -1517,7 +1821,7 @@ class VoiceAtlasApp:
                 import winsound
 
                 winsound.PlaySound(None, 0)
-                self._set_status("已停止试听")
+                self._set_status(tr("已停止试听"))
             except Exception:
                 pass
 
@@ -1527,11 +1831,11 @@ class VoiceAtlasApp:
             return
         path_text = detail.get("wav_path") or ""
         if not path_text:
-            self._set_status("该记录没有音频文件目录")
+            self._set_status(tr("该记录没有音频文件目录"))
             return
         path = core.ROOT / path_text
         if not path.exists():
-            self._set_status("文件目录不存在")
+            self._set_status(tr("文件目录不存在"))
             return
         self._open_path(path.parent)
 
@@ -1544,7 +1848,7 @@ class VoiceAtlasApp:
             try:
                 os.startfile(str(path))
             except Exception as error:
-                self._set_status(f"无法打开目录：{error}")
+                self._set_status(trf("无法打开目录：{error}", error=error))
         else:
             self._set_status(str(path))
 
@@ -1552,7 +1856,11 @@ class VoiceAtlasApp:
         if self.busy or not self.db_ready:
             return
         if not self.total:
-            messagebox.showinfo("导出", "当前筛选没有可导出的记录。", parent=self.root)
+            messagebox.showinfo(
+                tr("导出"),
+                tr("当前筛选没有可导出的记录。"),
+                parent=self.root,
+            )
             return
         dialog = ExportDialog(
             self.root,
@@ -1566,7 +1874,7 @@ class VoiceAtlasApp:
 
     def _start_export(self, options: dict) -> None:
         filters = deepcopy(self._current_filters())
-        self._set_busy(True, "正在导出当前筛选...")
+        self._set_busy(True, tr("正在导出当前筛选..."))
 
         def worker() -> None:
             try:
@@ -1581,12 +1889,12 @@ class VoiceAtlasApp:
         if self.busy:
             return
         if confirm and not messagebox.askyesno(
-            "重建索引",
-            "缺少扫描缓存或 WAV 时会先进行本地扫描与解码，然后重新生成数据库。已有导出不会被修改。",
+            tr("重建索引"),
+            tr("缺少扫描缓存或 WAV 时会先进行本地扫描与解码，然后重新生成数据库。已有导出不会被修改。"),
             parent=self.root,
         ):
             return
-        self._set_busy(True, "正在准备音频并重建索引...")
+        self._set_busy(True, tr("正在准备音频并重建索引..."))
 
         def progress(message: str) -> None:
             self.messages.put(("progress", message))
@@ -1628,26 +1936,41 @@ class VoiceAtlasApp:
                 elif kind == "rebuild_done":
                     self._handle_rebuild_done(payload)
                 elif kind == "error":
-                    self._set_busy(False, "操作失败")
-                    messagebox.showerror("操作失败", str(payload), parent=self.root)
+                    self._set_busy(False, tr("操作失败"))
+                    messagebox.showerror(
+                        tr("操作失败"),
+                        str(payload),
+                        parent=self.root,
+                    )
         except queue.Empty:
             pass
         self.root.after(80, self._drain_messages)
 
     def _handle_export_done(self, manifest: dict) -> None:
         self._set_busy(False)
+        exported_items = manifest.get("exported_items", 0)
+        unique_wavs = manifest.get("unique_wav_files", 0)
         self._set_status(
-            f"已导出 {manifest.get('exported_items', 0):,} 条 · "
-            f"{manifest.get('unique_wav_files', 0):,} 个 WAV"
+            trf(
+                "已导出 {items:,} 条 · {wavs:,} 个 WAV",
+                items=exported_items,
+                wavs=unique_wavs,
+            )
         )
         out_dir = Path(manifest["directory"])
         if not out_dir.is_absolute():
             out_dir = core.ROOT / out_dir
-        message = (
-            f"已导出 {manifest.get('exported_items', 0):,} 条映射记录，"
-            f"音频文件 {manifest.get('unique_wav_files', 0):,} 个。\n\n{out_dir}"
+        message = trf(
+            "已导出 {items:,} 条映射记录，音频文件 {wavs:,} 个。\n\n{out}",
+            items=exported_items,
+            wavs=unique_wavs,
+            out=out_dir,
         )
-        if messagebox.askyesno("导出完成", message + "\n\n打开导出目录？", parent=self.root):
+        if messagebox.askyesno(
+            tr("导出完成"),
+            message + "\n\n" + tr("打开导出目录？"),
+            parent=self.root,
+        ):
             self._open_path(out_dir)
 
     def _handle_rebuild_done(self, stats: dict) -> None:
@@ -1657,16 +1980,19 @@ class VoiceAtlasApp:
         self.refresh_page(reset=True)
         audit = stats.get("audit", {})
         messagebox.showinfo(
-            "准备完成",
-            "本地准备与索引生成已完成。\n"
-            f"脚本错误 {audit.get('total_script_errors', 0)} · "
-            f"不变量失败 {audit.get('total_invariant_failures', 0)} · "
-            f"未解析资源 {audit.get('total_unresolved_command_assets', 0)}",
+            tr("准备完成"),
+            trf(
+                "本地准备与索引生成已完成。\n"
+                "脚本错误 {errors} · 不变量失败 {invariants} · 未解析资源 {unresolved}",
+                errors=audit.get("total_script_errors", 0),
+                invariants=audit.get("total_invariant_failures", 0),
+                unresolved=audit.get("total_unresolved_command_assets", 0),
+            ),
             parent=self.root,
         )
 
     def _report_error(self, error: Exception) -> None:
-        self._set_status(f"错误：{error}")
+        self._set_status(trf("错误：{error}", error=error))
 
     def _set_status(self, message: str) -> None:
         self.status_var.set(message)
@@ -1676,8 +2002,16 @@ class VoiceAtlasApp:
         self.root.destroy()
 
 
-def main() -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     try:
+        parser = argparse.ArgumentParser(description="Muv-Luv Voice Atlas GUI")
+        parser.add_argument(
+            "--lang",
+            choices=("zh", "en"),
+            help="UI language (default: environment MUV_VOICE_LANG or system locale)",
+        )
+        args = parser.parse_args(list(argv) if argv is not None else None)
+        set_language(args.lang or _detect_language())
         _enable_dpi_awareness()
         root = tk.Tk()
         VoiceAtlasApp(root)

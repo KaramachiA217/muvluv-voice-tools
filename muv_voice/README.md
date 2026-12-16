@@ -2,7 +2,7 @@
 
 > 本目录提供首次准备流程、本地索引与 GUI 代码，不包含游戏本体、脚本原文、语音、音频或预生成的映射数据库。所有运行数据必须由使用者在自己合法持有的游戏副本上于本地生成。完整的调查时间线、版权声明与致谢见项目根目录的 [README_CN.md](../README_CN.md) 与 [README.md](../README.md)。
 
-当前验证的运行环境是 Windows 10/11。双击项目根目录的 `start_voice_gui.cmd` 打开 GUI；`启动语音检索.cmd` 保留为中文名兼容入口，只负责转调标准启动器。启动脚本不写死 Python 安装目录，会依次尝试 `MUV_VOICE_PYTHON`、工具内置的 `runtime\python\python.exe`、Windows `py` 启动器、PATH 和常见安装目录，并检查 Python 3.10+ 与 tkinter。自带运行时必须包含 Tk/Tcl；Python 官方 embeddable 压缩包默认不含 tkinter。
+当前验证的运行环境是 Windows 10/11。双击项目根目录的 `start_voice_gui.cmd` 打开 GUI；`启动语音检索.cmd` 保留为中文名兼容入口，只负责转调标准启动器。GUI 支持中文与英文界面，默认按系统语言选择，也可用 `start_voice_gui_en.cmd`、`MUV_VOICE_LANG=en` 或 `python -m muv_voice.gui --lang en` 强制英文。启动脚本不写死 Python 安装目录，会依次尝试 `MUV_VOICE_PYTHON`、工具内置的 `runtime\python\python.exe`、Windows `py` 启动器、PATH 和常见安装目录，并检查 Python 3.10+ 与 tkinter。自带运行时必须包含 Tk/Tcl；Python 官方 embeddable 压缩包默认不含 tkinter。
 
 公开仓库已包含 rUGP/CRSA 所需的 `tools/AgeReVerse_rUGP/` 最小解析器子集及其 MIT 许可证；FPD 六作由自有 `muv_voice/fpd.py` 纯标准库实现，不需要 AgeReVerse。早期研究使用过的 Linux 版 `oor-extractor` / `vgmstream-cli` 已从当前仓库移除，仅保留在 Git 历史中（本地历史目录 `tools/bin/` 不提交）。当前首次运行对十部作品都需要 Windows `vgmstream-cli.exe`（DLL 与 `COPYING` 同目录），可放入 `tools/decoders/win64/vgmstream/`；仅 rUGP 四作额外需要 `oor-extractor.exe`，它**不随本项目的公开仓库、Release 或便携工具包分发**，请按根目录 [README_CN.md](../README_CN.md) 或 [README.md](../README.md) 的“自行获取或编译 `oor-extractor.exe`”说明从上游固定提交获取或自行编译，再放入 `tools/decoders/win64/` 或通过 `MUV_VOICE_OOR_EXTRACTOR` 指定。`MUV_VOICE_VGMSTREAM` 同样可指定自定义解码器路径；FPD 路径不调用 `oor-extractor.exe`。
 
